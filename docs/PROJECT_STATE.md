@@ -1,12 +1,12 @@
 # Ephemeris — Project State (v2)
 
-> Generated from commit 3e5dd4b at version 2.0 / build 1, 2026-08-01.
+> Generated from commit 8b01152 at version 2.0.4 / build 5, 2026-12-05.
 
 <!-- sidecar:facts:begin -->
-> **Measured at `3e5dd4b` (`v2`), 2026-08-01:** 91 Swift files in the app target `Ephemeris/`; 17,840 lines of Swift; 23 test files.
+> **Measured at `8b01152` (`main`), 2026-12-05:** 95 Swift files in the app target `Ephemeris/`; 18,540 lines of Swift; 27 test files.
 <!-- sidecar:facts:end -->
 
-*Snapshot for design / strategy reference. Generated from the codebase on the `v2` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the shipped 2.0 plus the post-release work on the branch. See `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Branch topology since the ship: `main` and `v2` point at the same commit, and releases are cut from `main` (`RELEASE.md`). For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
+*Snapshot for design / strategy reference. Generated from the codebase on the `main` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the shipped 2.0. The point releases since, 2.0.1 to 2.0.4, are recorded in `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Releases are cut from `main` (`RELEASE.md`), and since 2026-12-05 this document is generated from `main`. For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
 
 ## 1. Summary
 
