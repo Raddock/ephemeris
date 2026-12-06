@@ -1,20 +1,20 @@
 # Ephemeris — Project State (v2)
 
-> Generated from commit 8b01152 at version 2.0.4 / build 5, 2026-12-05.
+> Generated from commit 84d602c at version 2.0.4 / build 5, 2026-12-05.
 
 <!-- sidecar:facts:begin -->
-> **Measured at `8b01152` (`main`), 2026-12-05:** 95 Swift files in the app target `Ephemeris/`; 18,540 lines of Swift; 27 test files.
+> **Measured at `84d602c` (`main`), 2026-12-05:** 95 Swift files in the app target `Ephemeris/`; 18,540 lines of Swift; 27 test files.
 <!-- sidecar:facts:end -->
 
-*Snapshot for design / strategy reference. Generated from the codebase on the `main` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the shipped 2.0. The point releases since, 2.0.1 to 2.0.4, are recorded in `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Releases are cut from `main` (`RELEASE.md`), and since 2026-12-05 this document is generated from `main`. For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
+*Snapshot for design / strategy reference. Generated from the codebase on the `main` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the app as of 2.0.4. The point releases since 2.0, 2.0.1 to 2.0.4, are recorded in `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Releases are cut from `main` (`RELEASE.md`), and since 2026-12-05 this document is generated from `main`. For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
 
 ## 1. Summary
 
 Ephemeris is a native macOS app for astrophotographers built around PHD2 guide logs. Version 1 was a single-log viewer — open a `.txt` log, get a sidebar of sessions, a time-series chart, calibration plots, statistics rollups, an FFT periodogram, and CSV/PNG export. Version 2 keeps all of that and grows the app into a long-term guiding intelligence tool:
 
 - **A persistent Log Library** (SwiftData) that ingests every log you open or bulk-import, organized per rig, with a cross-night trend chart, a PHD2 hygiene strip (calibration / Guiding Assistant / polar-alignment freshness), and a Recent Nights table.
-- **A recommender engine** — 21 single-night and 4 cross-night rule generators that turn raw stats into plain-language observations ("calibration is 34 days old", "Dec drift would trail stars on a 5-minute sub at your imaging scale"), each tagged with a source authority (PHD2 manual / PHD2 measurement / heuristic) that controls how assertive the wording is.
-- **Rig profiles** — equipment metadata (imaging train, guide train, mount class) keyed to the immutable PHD2 profile name from the log, with a user-editable display name. The imaging pixel scale anchors star-shape prediction and RMS verdict colors.
+- **A recommender engine**: the 21 single-night and 4 cross-night rule generators that shipped in 2.0, plus a lost-star observer added in 2.0.4, turn raw stats into plain-language observations ("calibration is 34 days old", "Dec drift would trail stars on a 5-minute sub at your imaging scale"), each tagged with a source authority (PHD2 manual / PHD2 measurement / heuristic) that controls how assertive the wording is. Stretches where guiding had lost the star are cut out of the night before the other generators read it.
+- **Rig profiles**: equipment metadata (imaging train, guide train, mount class) keyed to the immutable PHD2 profile name from the log, or, for ASIAir logs (which leave the profile name blank), to a key built from the guide train in the log header, with a user-editable display name. The imaging pixel scale anchors star-shape prediction and RMS verdict colors.
 - **An embedded MCP server** — a loopback-only HTTP listener inside the app exposing read-only library tools, bearer-token gated by default (plus a bundled stdio helper binary with a one-click Claude Desktop / Claude Code installer, and a documented tunnel recipe for ChatGPT connectors: `docs/chatgpt-connector.md`).
 - **Annotations and sub-quality feedback** — user-recorded events (equipment changes, environment notes) and per-night star-shape verdicts that feed back into the recommender (e.g. "you rated this night trailed but guiding was sub-pixel — suspect differential flexure").
 - **App Intents** — "Open most recent log" and "Show recent trends" exposed to Shortcuts / Spotlight / Siri.
@@ -40,13 +40,13 @@ It remains a reimplementation lineage of `agalasso/phdlogview` (GPLv3); see `COD
 
 Layered by convention, not enforcement:
 
-**Parsing layer (`Parser/`).** `GuideLogParser.parse(_:)` — the v1 five-state machine over log lines — plus `HeaderParser`, `CalibrationHeaderParser`, `InfoCoalescer`, `NonMonotonicFix`, and `PHD2LogSignature` (head-of-file classification that rejects non-PHD2 / binary input before parsing). `Persistence/GAResultParser.swift` additionally extracts PHD2 Guiding Assistant "GA Result" INFO lines into structured records during ingest.
+**Parsing layer (`Parser/`).** `GuideLogParser.parse(_:)` (the v1 five-state machine over log lines), plus `HeaderParser`, `CalibrationHeaderParser`, `InfoCoalescer`, `NonMonotonicFix`, and `PHD2LogSignature` (head-of-file classification that rejects non-PHD2 / binary input before parsing, and names an ASIAir Autorun log as such). `Persistence/GAResultParser.swift` additionally extracts PHD2 Guiding Assistant "GA Result" INFO lines into structured records during ingest.
 
-**Model layer (`Model/`).** Plain `Sendable` value types. The v1 set (`GuideLog`, `GuideSession`, `GuideEntry`, `Calibration`, …) plus v2 domain types: `RigProfile` (+ `MountClass`, `GuideConfiguration`, `ImagingScale`), `RecommenderObservation` (scope / category / severity / confidence / evidence / source authority), `Annotation`, `SubQualityVerdict`, `SourceAuthority`, `PHD2Tool`, `PHD2Algorithm`.
+**Model layer (`Model/`).** Plain `Sendable` value types. The v1 set (`GuideLog`, `GuideSession`, `GuideEntry`, `Calibration`, …) plus v2 domain types: `RigProfile` (+ `MountClass`, `GuideConfiguration`, `ImagingScale`), `RigIdentity` (the one place a log becomes a rig key), `RecommenderObservation` (scope / category / severity / confidence / evidence / source authority), `Annotation`, `SubQualityVerdict`, `SourceAuthority`, `PHD2Tool`, `PHD2Algorithm`.
 
-**Stats layer (`Stats/`).** Unchanged in spirit from v1: pure functions, no caching. `SessionStatsCalculator`, `LogAggregateStats`, `FrequencyAnalyzer`, `GuideSessionMerger`, `CSVExporter`.
+**Stats layer (`Stats/`).** Unchanged in spirit from v1: pure functions, no caching. `SessionStatsCalculator`, `LogAggregateStats`, `FrequencyAnalyzer`, `GuideSessionMerger`, `CSVExporter`, plus `NightRMS` (the one definition of a night's RMS, added in 2.0.2) and `LostStar` (lost-star detection, added in 2.0.4).
 
-**Recommender layer (`Recommender/`).** `RecommenderEngine` is stateless; it runs an array of `SingleNightGenerator`s over a `SingleNightContext` (log + rig profile + per-session stats) and `CrossNightGenerator`s over a `CrossNightContext` (the rig's `NightRecordEntity` corpus). Supporting pure logic lives beside it: `StarShapePredictor`, `TargetClustering`, `Astronomy` (galactic latitude, alt/az, hour angle), `SessionHeaderProperties`, `HelpTopic`.
+**Recommender layer (`Recommender/`).** `RecommenderEngine` is stateless; it runs an array of `RecommenderGenerator`s over a `SingleNightContext` (the night with lost-star stretches cut, the log as parsed in `rawLog`, the rig profile, the lost-star findings, and per-session stats) and `CrossNightGenerator`s over a `CrossNightContext` (the rig's `NightRecordEntity` corpus). Supporting pure logic lives beside it: `StarShapePredictor`, `TargetClustering`, `Astronomy` (galactic latitude, alt/az, hour angle), `SessionHeaderProperties`, `HelpTopic`.
 
 **Persistence layer (`Persistence/`).** `EphemerisLibrary` (ModelContainer facade, in-memory mode for tests), `SchemaV1` (the 7 `@Model` entities), `LibraryIngestor` (a `ModelActor` running the idempotent ingest pipeline), `LibraryBulkImporter` + `ImportCoordinator` (folder import), `SourceFolderBookmarks`, `ForumPostExporter`, `GAResultParser`, `CoreSpotlightIndexer`, `ClaudeConfigInstaller`.
 
@@ -60,11 +60,11 @@ Layered by convention, not enforcement:
 
 ### Value types (per-document, v1 heritage)
 
-`GuideLog` / `SectionRef` / `GuideSession` / `GuideDevice` / `GuideEntry` / `InfoEntry` / `InfoKind` / `Calibration` / `CalibrationDetails` / `LegCompletion` / `CalibrationEntry` / `SessionStats` / `LogAggregateStats` / `FrequencySpectrum` — unchanged in shape from v1 (see git history of this file for the field-level detail), except `GuideSession`, which gained `malformedFieldCount` (unreadable-but-present fields, counted per session and surfaced as a damaged-data banner in the inspector).
+`GuideLog` / `SectionRef` / `GuideSession` / `GuideDevice` / `GuideEntry` / `InfoEntry` / `InfoKind` / `Calibration` / `CalibrationDetails` / `LegCompletion` / `CalibrationEntry` / `SessionStats` / `LogAggregateStats` / `FrequencySpectrum`: unchanged in shape from v1 (see git history of this file for the field-level detail), except `GuideSession`, which gained `malformedFieldCount` (unreadable-but-present fields, counted per session and surfaced as a damaged-data banner in the inspector), and `GuideLog`, which gained the computed `isASIAir` (a banner with a log version but no PHD2 version).
 
 ### v2 domain value types
 
-- **`RigProfile`** — imaging train (focal length, pixel size, binning, reducer), guide train (configuration, camera, focal length), mount (class, model, high-precision-encoders flag), notes. `currentName` is the immutable PHD2 profile name parsed from the log; `displayName` is the user-facing override. Computed imaging/guide pixel scales via `ImagingScale`.
+- **`RigProfile`** — imaging train (focal length, pixel size, binning, reducer), guide train (configuration, camera, focal length), mount (class, model, high-precision-encoders flag), notes. `currentName` is the immutable matching key from `RigIdentity`: the PHD2 profile name parsed from the log, or, for an ASIAir log (profile line present but blank), `ASIAir · <camera> · <focal length> mm · <mount>` built from the same header; `displayName` is the user-facing override. Computed imaging/guide pixel scales via `ImagingScale`.
 - **`RecommenderObservation`** — scope (`singleNight`/`crossNight`), category (subQuality → opticalTrain → equipment → phd2Hygiene → pattern → suggestion, which is also the triage order), severity (alert → coaching), confidence, `SourceAuthority`, title/summary/suggestedResponse, evidence items, candidate contributors, related `PHD2Tool`s and `HelpTopic`s, and `sessionStartedAt` (anchors a finding to its source guide session when the evidence comes from exactly one session; nil for night-level findings).
 - **`SourceAuthority`** — `phd2Manual` / `phd2Measurement` / `phd2BehaviorDocumented` / `communityConsensus` / `ephemerisHeuristic`; carries a badge label and a "soften the voice" flag.
 - **`Annotation`** — categories (equipment / calibration / environment / software / free text), short label, detail, `isRigMutating` flag, event date.
@@ -74,7 +74,7 @@ Layered by convention, not enforcement:
 ### SwiftData entities (`Persistence/SchemaV1.swift`)
 
 - **`RigProfileEntity`** — mirror of `RigProfile` + timestamps; relationships to night records and target clusters. The single owner of rig-profile data: `RigProfileStore` reads and writes this entity directly. (The v1 JSON sidecar under Application Support/Ephemeris/Profiles/ is imported once on first launch, then the folder is parked as `Profiles.migrated-backup`.)
-- **`NightRecordEntity`** — one ingested log/night: source file path + SHA-256 content hash (idempotency key), night date, session count, integration minutes, night/best/worst RMS (arcsec; the per-night rollup is a frame-weighted quadrature mean, surfaced everywhere as "night RMS" and kept in the legacy median-named attribute until SchemaV2), serialized per-session stats and calibration data, `subQualityRaw`, pointing context (circular-median RA, Dec, galactic latitude, Messier catalog match), ingest timestamps; relationships to observations, annotations, GA results, session records.
+- **`NightRecordEntity`** (one ingested log/night): source file path + SHA-256 content hash (idempotency key), night date, session count, integration minutes, night/best/worst RMS (arcsec; the per-night rollup is the frame-weighted median of per-session RMS from `NightRMS.frameWeightedMedian`, surfaced everywhere as "night RMS" and stored in the attribute `medianRMSArcsec`; nights ingested before 2.0.2 keep the earlier quadrature-mean value until re-imported), serialized per-session stats and calibration data, `subQualityRaw`, pointing context (circular-median RA, Dec, galactic latitude, Messier catalog match), ingest timestamps; relationships to observations, annotations, GA results, session records.
 - **`SessionRecordEntity`** — per-session detail: stats (RMS/peak/drift/polar-align in arcsec), frame counts, pixel scale, pointing (RA/Dec/hour angle/alt/az/pier side), HFD, exposure, multi-star flag.
 - **`ObservationEntity`** — persisted recommender output (enums stored raw, evidence/contributors/help-topics as JSON), `dismissedAt` for user dismissal, `sessionStartedAt` mirroring the value type's session anchor.
 - **`AnnotationEntity`** — persisted `Annotation`.
@@ -87,7 +87,7 @@ Layered by convention, not enforcement:
 
 1. **`DocumentGroup`** (read-only `GuideLogDocument` → `ContentView`) — the v1 single-log viewer, lightly enhanced: observation cards in the inspector (data-first layout with the session's numbers up top; observations collapsed by default, and session-anchored findings shown only under their own session), auto-ingest on open, commands for Log Library (⇧⌘L), Rig Profiles, MCP Server, Import Folder.
 2. **`WindowGroup` "Log Library"** (`id: library`, 980×720, `.defaultLaunchBehavior(.presented)`) — the app now launches into the library, not an open panel. NavigationSplitView: rig sidebar → detail with date-range picker (Week/Month/Year/Custom/All; presets anchor to the rig's most recent ingested night, so the header reads "week ending <date>"), trend chart (dragging across it zooms into that period by switching to a custom range), hygiene strip, active-observations panel (collapsible behind a remembered header disclosure; RA/Dec pairs of the same finding merge into one title-only card via `ObservationPairMerger`, with per-axis sections when expanded; storage and MCP stay per-axis), Recent Nights table (verdict-tinted RMS, predicted star shape, sub-quality rating, annotations; double-click reopens the source log via bookmarks). Empty states distinguish "no nights in this range" from "no nights ingested at all". Rig deletion via context menu or ⌘⌫.
-3. **`Window` "Rig Profiles"** (`id: rigProfiles`, 720×540) — rig list + full profile editor (imaging/guide train, mount class, display name, notes), with guide-train auto-fill from the PHD2 log header and a header-hint button.
+3. **`Window` "Rig Profiles"** (`id: rigProfiles`, 720×540): rig list + full profile editor (imaging/guide train, mount class, display name, notes), with guide-train auto-fill from the PHD2 log header and a header-hint button; for ASIAir rigs the editor and the inspector say "ASIAir guide train" instead of "PHD2 profile".
 4. **`Window` "MCP Server"** (`id: mcpServer`, 640×620) — server status/port, connection stats, restart, bearer-token display and require-token toggle, one-click Claude Desktop / Claude Code installers, manual-config fallback display.
 5. **`Window` "Importing PHD2 logs"** (`id: library-import`, 600×460) — bulk-import progress. A standalone window rather than a sheet (sheets were collapsing under this OS version).
 6. **`Window` "About Ephemeris"** — custom About panel (v1 heritage).
@@ -97,15 +97,19 @@ Plus the Apple Help Book (⌘?) and the frequency-analysis sheet from v1.
 
 ## 6. The recommender engine
 
-`RecommenderEngine` registers **21 single-night generators** in three authority tiers, and **4 cross-night generators** run during ingest against the rig's corpus. Output is sorted by category then severity; heuristic-tier findings use softened, non-imperative voice per the design's voice rules.
+`RecommenderEngine` registers the **21 single-night generators** that shipped in 2.0, in three authority tiers, plus the lost-star observer added in 2.0.4, and **4 cross-night generators** run during ingest against the rig's corpus. Output is sorted by category then severity; heuristic-tier findings use softened, non-imperative voice per the design's voice rules.
 
-**PHD2-canon tier** (`Generators/PHD2CanonGenerators.swift`): GuidingAssistantRecommendation (surfaces PHD2's own GA measurements/recommendations verbatim), CalibrationSanityAlert, MaxDurationLimit, CalibrationStaleness (pattern at 21d, alert at 30d), CalibrationOrthogonality (pattern > 5°, alert > 10°), VariableExposureDelays, MultiStarGuiding, AlgorithmMismatch.
+**Lost-star handling (2.0.4).** `LostStar` (`Stats/LostStar.swift`) finds sessions that end with the guide star moving steadily away from the lock position and never returning inside PHD2's search region while guiding output was on. `SingleNightContext` gives generators the night with those stretches cut and drops sessions with under 10 frames left; `rawLog` keeps the log as parsed for the star-shape observation (so it matches the Library chip), the Guiding Assistant observation (PHD2's results verbatim), and PHD2's calibration sanity alerts. Merged sessions are declined, so the combined-session view shows them uncut. Stored session statistics and night RMS still describe the log as recorded. `LostStarObserver` (`Generators/LostStarObserver.swift`, Ephemeris heuristic) reports each stretch as "Guiding lost the star": what was measured, what it usually means, and what would tell the causes apart. Record: `docs/decisions/2026-11-17-lost-star-and-asiair-advice.md`.
 
-**Heuristic tier** (`Generators/HeuristicGenerators.swift`): DecPolarityBias, AtmosphericConditionsProxy.
+**PHD2-canon tier** (`Generators/PHD2CanonGenerators.swift`): GuidingAssistantRecommendation (surfaces PHD2's own GA measurements/recommendations verbatim), CalibrationSanityAlert, MaxDurationLimit, CalibrationStaleness (pattern at 21d, alert at 30d), CalibrationOrthogonality (pattern > 5°, alert > 10°), VariableExposureDelays, MultiStarGuiding (silent on ASIAir logs, which never write the field), AlgorithmMismatch.
 
-**Gap-analysis tier** (`Generators/GapAnalysisObservers.swift`, closing the matrix in `docs/observation-gap-analysis.md`): StarShapePrediction, PierSideBias, CooldownSignature, MinMoveValidation, GuideRateValidation, Aggressiveness, DataDrivenAlgorithmHint, GuideScaleMismatch, StarLost, plus the July 31 forum-triage pair modeled on the PHD2 maintainers' actual forum responses: SettlingFailure (repeated post-dither settle failures pointing at polar alignment / Dec backlash / settle tolerance) and GuideExposureClass (guide-exposure sanity for the rig's mount class).
+**Heuristic tier** (`Generators/HeuristicGenerators.swift`): DecPolarityBias, AtmosphericConditionsProxy (since 2.0.4 it stays silent above 5″ RMS and needs half a guide pixel to call RMS elevated).
+
+**Gap-analysis tier** (`Generators/GapAnalysisObservers.swift`, closing the matrix in `docs/observation-gap-analysis.md`): StarShapePrediction, PierSideBias, CooldownSignature (since 2.0.4 it ignores sessions under 30 included frames), MinMoveValidation, GuideRateValidation, Aggressiveness, DataDrivenAlgorithmHint, GuideScaleMismatch, StarLost, plus the July 31 forum-triage pair modeled on the PHD2 maintainers' actual forum responses: SettlingFailure (repeated post-dither settle failures pointing at polar alignment / Dec backlash / settle tolerance) and GuideExposureClass (guide-exposure sanity for the rig's mount class).
 
 **Cross-night** (`Generators/CrossNightGenerators.swift`): CalibrationAngleShift (≈10° step change = rig-mutation signature; suppressed by a rig-mutating annotation), GAFreshness, BaselineRegression (recent median RMS vs the corpus p90; needs ≥10 nights), SubQualityDiscrepancy (user verdict contradicts guide RMS → flexure suspicion).
+
+**ASIAir logs (2.0.4).** `GuideLog.isASIAir` marks a log whose banner carries no PHD2 version. On those logs the engine appends one note to any advice that names a PHD2 dialog or tool, saying that ASIAir settings live in its app.
 
 **Periodicity gating (forum-triage pass).** `FrequencySpectrum.prominentPeriod` reports a dominant period only when the peak is genuinely prominent (energy concentration plus enough full cycles in the data span), unlike `dominantPeriod`, which is chart-label-only. The Aggressiveness observer uses it as a guard: a genuinely periodic residual reframes the card as a mechanical/periodic-error finding (balance, worm mesh, PredictivePEC) instead of tuning advice, and the PredictivePEC hint observer gates on it too.
 
@@ -123,11 +127,11 @@ Two transports, one data source (the SwiftData library):
 
 ## 8. Persistence and ingest
 
-`LibraryIngestor` (ModelActor) pipeline, idempotent on the log's SHA-256: parse → frame-weighted night RMS in arcsec (handles mixed-pixel-scale logs) → pointing context (circular-median RA with wrap handling, galactic latitude, ±0.5° Messier match) → run recommender, upsert observations → create per-session records → parse and persist GA results. The real source path is stored (not a bare filename) so "open original log" works; `SourceFolderBookmarks` resolves a covering security-scoped bookmark (correct path-prefix matching at component boundaries) or prompts once per new folder. Bulk import matches each log's PHD2 profile name to an existing rig or auto-creates one, enforces the same 500 MB per-file cap as document open, and recreates its ingest `ModelActor` every 25 files to bound memory. Log decoding falls back to Latin-1 when UTF-8 fails (document open, signature check, and bulk import alike). The ModelContainer is created with `LibraryMigrationPlan` (see §2) so schema changes ship as staged migrations. Rig profiles live in the same store: `RigProfileStore` is SwiftData-backed with `RigProfileEntity` as the single owner, and the old JSON sidecar is one-time-imported then parked (see §4).
+`LibraryIngestor` (ModelActor) pipeline, idempotent on the log's SHA-256: parse → night RMS in arcsec as the frame-weighted median of per-session RMS (`NightRMS.frameWeightedMedian`, shared with the single-night recommender; handles mixed-pixel-scale logs) → pointing context (circular-median RA with wrap handling, galactic latitude, ±0.5° Messier match) → run recommender, upsert observations → create per-session records → parse and persist GA results. The real source path is stored (not a bare filename) so "open original log" works; `SourceFolderBookmarks` resolves a covering security-scoped bookmark (correct path-prefix matching at component boundaries) or prompts once per new folder. Bulk import matches each log's rig key (from `RigIdentity`: the PHD2 profile name, or the ASIAir guide-train key; a guide focal length outside 0 to 100,000 mm reads as missing, so that log has no rig key) to an existing rig or auto-creates one, enforces the same 500 MB per-file cap as document open, and recreates its ingest `ModelActor` every 25 files to bound memory. Log decoding falls back to Latin-1 when UTF-8 fails (document open, signature check, and bulk import alike). The ModelContainer is created with `LibraryMigrationPlan` (see §2) so schema changes ship as staged migrations. Rig profiles live in the same store: `RigProfileStore` is SwiftData-backed with `RigProfileEntity` as the single owner, and the old JSON sidecar is one-time-imported then parked (see §4). The Settings reset calls `EphemerisLibrary.resetLibraryData()`, which deletes object by object on the main context, so each object is detached and an open Library window's queries drop it.
 
 ## 9. PHD2 log format handling
 
-Unchanged from v1 (five-state machine, quote-aware 18/19-column tokenizer, signed W/S durations, AO step overwrite, px/ms heuristic, INFO coalescing, non-monotonic-timestamp repair, `PHD2LogSignature` front gate, 500 MB hard refusal) — plus v2 additions: Guiding Assistant result extraction matches PHD2's real "GA Result" line shapes, session header properties (RA/Dec/hour angle/alt/az/pier side/HFD/exposure/multi-star) are extracted for pointing awareness, and unreadable-but-present fields are counted per session (`GuideSession.malformedFieldCount`, zero on healthy logs) instead of silently dropped, feeding the inspector's damaged-data banner. The parser and value-model layer are explicitly `nonisolated` (Swift 6 clean).
+Unchanged from v1 (five-state machine, quote-aware 18/19-column tokenizer, signed W/S durations, AO step overwrite, px/ms heuristic, INFO coalescing, non-monotonic-timestamp repair, `PHD2LogSignature` front gate, 500 MB hard refusal) — plus v2 additions: Guiding Assistant result extraction matches PHD2's real "GA Result" line shapes, session header properties (RA/Dec/hour angle/alt/az/pier side/HFD/exposure/multi-star) are extracted for pointing awareness, and unreadable-but-present fields are counted per session (`GuideSession.malformedFieldCount`, zero on healthy logs) instead of silently dropped, feeding the inspector's damaged-data banner. The 2.0.x point releases added ASIAir handling: `PHD2LogSignature.isBanner` accepts the ASIAir banner (`PHD2 version, Log version 2.5`, with no version number), so those logs classify as `.confirmed` and keep their log version; `SessionHeaderProperties` matches Dec, hour angle, and pier side on their own, because ASIAir omits RA from the pointing line; and `PHD2LogSignature` returns `.asiAirAutorunLog` for the ASIAir's `Autorun_Log_*.txt`, so the open error points to the `PHD2_GuideLog_` file from the same night. The parser and value-model layer are explicitly `nonisolated` (Swift 6 clean).
 
 ## 10. Known limitations and rough edges
 
@@ -148,7 +152,10 @@ path (now strictly read-only), the "median RMS" misnomer for the per-night rollu
 MCP request hardening; it also shipped the first full accessibility pass over
 charts, icon buttons, and combined rows. The release-eve pass on 2026-07-31 fixed
 the Sparkle sandboxed install and closed the embedded server's no-auth-token gap
-with the default-on bearer requirement.)*
+with the default-on bearer requirement. The point releases 2.0.1 to 2.0.4 then
+fixed ASIAir log import and rig matching, the Library reset crash with the
+Library window open, night RMS swamped by short runaways (now a frame-weighted
+median), and recommender advice misread from lost-star stretches.)*
 
 - **Sparkle is live** — the EdDSA keypair exists (private key in
   the signing Mac's login Keychain, public key in Info.plist), and the sandboxed
@@ -177,6 +184,18 @@ with the default-on bearer requirement.)*
 - **Re-imports re-run the full analysis on dedup hits** — by design (threshold
   changes propagate without re-import), but it means re-importing a big unchanged
   folder pays full parse cost. An analysis-fingerprint skip is the future fix.
+- **Nights ingested before 2.0.2 keep the old night RMS** (the quadrature mean)
+  until they are re-imported.
+- **"RA guide rate may be misconfigured" fires on most nights.** It compares
+  each frame's distance from lock against the motion its pulse should produce,
+  which isn't a like-for-like measure. Recalibrating or redesigning it is
+  tracked in `ROADMAP.md`.
+- **A damaged guide row can crash the parse.** `GuideLogParser.parseGuideRow`
+  negates W/S durations, and a row holding the minimum integer value with
+  direction W overflows. Found by the Codex review of 2.0.4 (not introduced
+  there); tracked in `ROADMAP.md`.
+- **ASIAir nights don't cluster by target.** ASIAir guide logs have no RA, so
+  those nights get no target clustering or Messier match (`ROADMAP.md`).
 
 ## 11. Build, run, test
 
@@ -186,7 +205,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   xcodebuild -project Ephemeris.xcodeproj -scheme Ephemeris build
 ```
 
-**Tests:** `xcodebuild … test`. The unit suite covers: parser + signature + calibration headers (including malformed-field counting), session/aggregate stats, FFT and spectrum-prominence gating, merger, CSV, rig profiles and the SwiftData-backed store, annotations, the recommender engine (single-night and cross-night generators, threshold boundaries, the forum-triage observers), observation pair merging, chart decimation (`GuideChartData`), the embedded MCP server (request hardening, malformed input, bearer-token auth, the search/fetch pair), library ingest idempotency, and a corpus-validation pass that parses every bundled real log and asserts the recommender fires (skips gracefully when the corpus folder is absent). The stdio helper package has its own test target (`tools/ephemeris-mcp/Tests/`) asserting catalog parity with the embedded server and the read-only guarantee.
+**Tests:** `xcodebuild … test`. The unit suite covers: parser + signature + calibration headers (including malformed-field counting), session/aggregate stats, FFT and spectrum-prominence gating, merger, CSV, rig profiles and the SwiftData-backed store, annotations, the recommender engine (single-night and cross-night generators, threshold boundaries, the forum-triage observers), observation pair merging, chart decimation (`GuideChartData`), the embedded MCP server (request hardening, malformed input, bearer-token auth, the search/fetch pair), library ingest idempotency, the ASIAir log format and rig keys (`ASIAirFormatTests`, including an end-to-end bulk import of synthetic ASIAir nights), night RMS (`NightRMSTests`), lost-star detection (`LostStarTests`), the Library reset (`LibraryResetTests`), and a corpus-validation pass that parses every bundled real log and asserts the recommender fires (skips gracefully when the corpus folder is absent). The stdio helper package has its own test target (`tools/ephemeris-mcp/Tests/`) asserting catalog parity with the embedded server and the read-only guarantee.
 
 **Sample data:** `EphemerisTests/Fixtures/` small fixture log; corpus tests look for an optional local folder of real logs (not committed).
 
@@ -197,15 +216,17 @@ Ephemeris/
   Parser/          GuideLogParser, HeaderParser, CalibrationHeaderParser,
                    InfoCoalescer, NonMonotonicFix, PHD2LogSignature
   Model/           GuideLog, GuideSession, Calibration, RigProfile, RigProfileStore,
+                   RigIdentity,
                    MountClass, GuideConfiguration, ImagingScale, RecommenderObservation,
                    Annotation, SubQualityVerdict, SourceAuthority, PHD2Tool, PHD2Algorithm
   Stats/           SessionStats(+Calculator), LogAggregateStats, FrequencyAnalyzer,
-                   GuideSessionMerger, CSVExporter
+                   GuideSessionMerger, CSVExporter, NightRMS, LostStar
   Recommender/     RecommenderEngine, SingleNightContext, CrossNightContext,
                    StarShapePredictor, TargetClustering, Astronomy,
                    SessionHeaderProperties, HelpTopic, ObservationPairMerger
     Generators/    PHD2CanonGenerators (8), HeuristicGenerators (2),
-                   GapAnalysisObservers (11), CrossNightGenerators (4)
+                   GapAnalysisObservers (11), CrossNightGenerators (4),
+                   LostStarObserver
   Persistence/     EphemerisLibrary, SchemaV1 (7 @Model entities),
                    LibraryMigrationPlan, LibraryIngestor,
                    LibraryBulkImporter, ImportCoordinator, SourceFolderBookmarks,
@@ -238,12 +259,14 @@ docs/
                                      all phases shipped)
   observation-gap-analysis.md        Signature → PHD2-lever coverage map (all v2
                                      gaps closed; debug-log rows deferred)
+  decisions/                         Dated decision records
   archive/                           Point-in-time reports, all findings resolved
                                      (April ultrareview, July 2026 code audit)
 
 EphemerisTests/    Unit tests (parser + malformed fields, stats, recommender,
                    cross-night, pair merging, chart decimation, embedded MCP,
-                   ingest, rig profiles, annotations, corpus validation)
+                   ingest, rig profiles, annotations, corpus validation,
+                   ASIAir format, night RMS, lost star, Library reset)
 EphemerisUITests/  Launch smoke test
 
 README.md / LICENSE.txt (root)
