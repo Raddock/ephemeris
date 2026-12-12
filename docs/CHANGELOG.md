@@ -2,6 +2,18 @@
 
 > Per-version record, newest first. Created during the July 2026 documentation-standard conform pass from git history and the v1.0 tag.
 
+## Unreleased (on `main`, no version yet)
+
+Work from one ASIAir user's feedback email, `FEEDBACK.md` FB-002 to FB-008, built 2026-12-12.
+
+- **Statistics follow the zoom.** While the guide chart is zoomed, the stats strip, the inspector's Statistics card and the scatter inset describe the visible range, marked "Visible range". `SessionStatsCalculator.calculate` takes an optional `timeRange`. A range with no usable frames shows no verdict and no figures, where a zero RMS would have been graded as sub-pixel.
+- **Pan a zoomed chart.** Scrolling over the chart moves along the session; a position bar under the chart can be dragged. New `ChartViewport` (one per document window) holds the visible range for the chart, strip and inspector, and resets when the selection changes (the zoom used to carry over to the next session). Statistics wait for the pan to pause. The chart models are rebuilt only when the view leaves a wider cached window (`ChartDataWindow`), then once more at full detail when it settles, and a rebuild now touches only the frames in range: the per-session parts live in `GuideChartData.SessionIndex`, built once, and the range is found by binary search.
+- **Clock time on the time axis**, under the elapsed time, and in the hover readout.
+- **"Guide scale" and "Imaging" labels** replace the bare "Pixel scale" in the Summary, stats strip and inspector, and the unlabeled figure in the rig list.
+- **Rig editor:** number fields show the value and unit only (the example values drawn beside them were a layout bug); the Rig Profiles footer is correct for ASIAir rigs.
+- **Help:** Zoom and manual exclusions, Reading the chart, Connecting Claude (what MCP is, what you need), Pixel scale, shortcuts. The help index still has to be rebuilt at release (`RELEASE.md` step 8).
+- Tests: `ChartViewportTests`, range cases in `StatsTests`, range lookup cases in `GuideChartDataTests`. Codex review, two rounds, five findings, all accepted: chart rebuild on every pan step, inspector re-running the recommender on zoom (which collapsed expanded observations), empty range graded as perfect, full-session rebuilds when scrubbing a deep zoom, diagnostic plots drawing outside the plot area. The fixes from round two were not reviewed again.
+
 ## 2.0.4, 2026-11-18 (tag `v2.0.4`, build 5)
 
 Point release from `main`, released 2026-11-18 (Developer ID signed, notarized, Sparkle appcast with deltas from 2.0, 2.0.1, 2.0.2, and 2.0.3, each verified with `BinaryDelta apply`): the recommender stops misreading lost-star stretches and ASIAir logs. Before publishing, the signed build opened a real ASIAir log and its stored advice was read back: "Guiding lost the star" ×8, "likely atmospheric" 3 to 0, multi-star gone, the ASIAir note on the 10 suggestions that name PHD2 controls.
