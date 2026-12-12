@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="AppleTitle" content="Zoom and manual exclusions">
-<meta name="description" content="Drag-to-zoom and drag-to-exclude on the chart.">
-<meta name="keywords" content="zoom, exclude, drag, range, exclusion, frames">
+<meta name="description" content="Drag to zoom, scroll to move along the session, and drag to exclude frames.">
+<meta name="keywords" content="zoom, pan, scroll, exclude, drag, range, visible range, exclusion, frames, statistics">
 <meta name="robots" content="anchors">
 <title>Zoom and manual exclusions</title>
 <link rel="stylesheet" href="../shrd/styles.css">
@@ -13,12 +13,12 @@
 <div class="wrap">
 <p class="crumb"><a href="../Ephemeris Help.html">Help</a> &rsaquo; Zoom and manual exclusions</p>
 <h1>Zoom and manual exclusions</h1>
-<p class="lede">Drag a range across the chart to zoom in, or to mark a span of frames as excluded from statistics.</p>
+<p class="lede">Drag a range across the chart to zoom in and see statistics for that stretch alone, scroll to move along the session, or mark a span of frames as excluded from statistics.</p>
 
 <h2>Drag mode</h2>
 <p>The two-button toggle in the chart-controls bar selects what dragging does:</p>
 <ul>
-    <li><strong>Zoom</strong> (magnifying glass) &mdash; the dragged range becomes the visible time range.</li>
+    <li><strong>Zoom</strong> (magnifying glass) &mdash; the dragged range becomes the visible time range, and the statistics switch to that range.</li>
     <li><strong>Exclude</strong> (dashed rectangle) &mdash; the dragged range is added to the manual exclusion list, and frames inside it are removed from RMS, peak, drift, and aggregate calculations.</li>
 </ul>
 
@@ -26,8 +26,18 @@
 <ol>
     <li>Set Drag mode to <strong>Zoom</strong>.</li>
     <li>Click and drag horizontally across the chart to define the range.</li>
+    <li>Scroll over the chart (two fingers on a trackpad, or the mouse wheel) to move along the session at that zoom. The bar that appears under the chart shows where you are; drag it, or click elsewhere on it, to move too.</li>
     <li>Press <kbd>⌘0</kbd> or click <strong>Reset zoom</strong> in the toolbar to restore the full session.</li>
 </ol>
+
+<h2>What zoom affects</h2>
+<p>While the chart is zoomed, the figures describe the visible range only, and a <strong>Visible range</strong> entry appears beside them as a reminder:</p>
+<ul>
+    <li>The stats strip above the chart: frames, duration, RMS, peak, and the verdict chip.</li>
+    <li>The inspector's Statistics card: RMS, peak, drift, and polar-alignment estimate. Its Session card keeps describing the whole session.</li>
+    <li>The scatter-cluster overlay.</li>
+</ul>
+<p>While you are moving along the session, the figures catch up a moment after you stop. Manual exclusions still apply inside the range. Zoom does not change the Summary view, frequency analysis, exports, or anything stored in the Log Library: those always use the whole session.</p>
 
 <h2>Exclusion workflow</h2>
 <ol>

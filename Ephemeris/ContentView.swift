@@ -32,6 +32,10 @@ struct ContentView: View {
     @State private var chartState = ChartViewState()
     @State private var chartSelectedTime: Double?
     @State private var manualExclusions: [ClosedRange<Double>] = []
+    /// The zoomed time range of the selected session's chart. Read by the chart,
+    /// the stats strip, and the inspector, never by this view's own body, so a
+    /// pan does not re-render the window.
+    @State private var viewport = ChartViewport()
 
     @Environment(RigProfileStore.self) private var rigStore
     @Environment(\.ephemerisLibrary) private var library
@@ -112,6 +116,7 @@ struct ContentView: View {
             }
             chartSelectedTime = nil
             manualExclusions = []
+            viewport.reset()
         }
     }
 
@@ -167,7 +172,8 @@ struct ContentView: View {
                         log: document.log,
                         section: .summary,
                         selectedTime: $chartSelectedTime,
-                        manualExclusions: manualExclusions
+                        manualExclusions: manualExclusions,
+                        viewport: viewport
                     )
                     .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
                 }
@@ -193,6 +199,7 @@ struct ContentView: View {
             filename: document.filename,
             inspectorVisible: $inspectorVisible,
             chartState: chartState,
+            viewport: viewport,
             selectedTime: $chartSelectedTime,
             manualExclusions: $manualExclusions
         )
@@ -201,7 +208,8 @@ struct ContentView: View {
                 log: document.log,
                 section: ref,
                 selectedTime: $chartSelectedTime,
-                manualExclusions: manualExclusions
+                manualExclusions: manualExclusions,
+                viewport: viewport
             )
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
         }
@@ -218,6 +226,7 @@ struct ContentView: View {
             filename: combinedFilename(count: guideIndices.count),
             inspectorVisible: $inspectorVisible,
             chartState: chartState,
+            viewport: viewport,
             selectedTime: $chartSelectedTime,
             manualExclusions: $manualExclusions
         )
@@ -226,7 +235,8 @@ struct ContentView: View {
                 log: virtualLog,
                 section: .guide(0),
                 selectedTime: $chartSelectedTime,
-                manualExclusions: manualExclusions
+                manualExclusions: manualExclusions,
+                viewport: viewport
             )
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
         }

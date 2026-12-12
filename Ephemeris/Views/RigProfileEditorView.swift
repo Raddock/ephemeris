@@ -80,16 +80,14 @@ struct RigProfileEditorView: View {
             }
 
             Section {
-                doubleField("OTA focal length", value: $profile.imagingFocalLength,
-                            unit: "mm", placeholder: "2800")
+                doubleField("OTA focal length", value: $profile.imagingFocalLength, unit: "mm")
                 doubleField("Imaging camera pixel size",
-                            value: $profile.imagingPixelSize,
-                            unit: "μm", placeholder: "3.76")
+                            value: $profile.imagingPixelSize, unit: "μm")
                 Picker("Binning", selection: $profile.imagingBinning) {
                     ForEach(1...4, id: \.self) { Text("\($0)×\($0)").tag($0) }
                 }
-                optionalDoubleField("Reducer factor", value: $profile.reducerFactor,
-                                    unit: "× (e.g. 0.7)", placeholder: "leave blank for none")
+                optionalDoubleField("Reducer factor", value: $profile.reducerFactor, unit: "×")
+                    .help("Leave blank if you image at the native focal length. A 0.7× reducer is 0.7.")
                 if profile.isImagingScaleConfigured {
                     LabeledContent("Computed imaging scale") {
                         VStack(alignment: .trailing, spacing: 2) {
@@ -107,7 +105,7 @@ struct RigProfileEditorView: View {
             } header: {
                 Text("Imaging train")
             } footer: {
-                Text("Enter the OTA's nominal focal length and your **imaging** camera's pixel size. PHD2's log header doesn't know these — only the guide-train values appear there. Use the reducer factor separately if you image with a reducer.")
+                Text("Enter the OTA's nominal focal length and your **imaging** camera's pixel size. PHD2's log header doesn't know these: only the guide-train values appear there. Enter a reducer factor only if you image with a reducer, and leave it blank otherwise.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -119,11 +117,9 @@ struct RigProfileEditorView: View {
                     }
                 }
                 if profile.guideConfiguration != .sameOptics {
-                    doubleField("Guide focal length", value: $profile.guideFocalLength,
-                                unit: "mm", placeholder: "1960")
+                    doubleField("Guide focal length", value: $profile.guideFocalLength, unit: "mm")
                     doubleField("Guide camera pixel size",
-                                value: $profile.guideCameraPixelSize,
-                                unit: "μm", placeholder: "5.9 (ZWO ASI174MM)")
+                                value: $profile.guideCameraPixelSize, unit: "μm")
                     Picker("Guide binning", selection: $profile.guideBinning) {
                         ForEach(1...4, id: \.self) { Text("\($0)×\($0)").tag($0) }
                     }
@@ -188,27 +184,41 @@ struct RigProfileEditorView: View {
     }
 
     @ViewBuilder
-    private func doubleField(_ title: String, value: Binding<Double>, unit: String, placeholder: String) -> some View {
+    /// A number field with its unit beside it. The field's own title is hidden:
+    /// in a grouped form a text field draws its title as a visible label, which
+    /// would repeat the row's label next to the value.
+    private func doubleField(_ title: String, value: Binding<Double>, unit: String) -> some View {
         LabeledContent(title) {
             HStack(spacing: 4) {
-                TextField(placeholder, value: value, format: .number.precision(.fractionLength(0...3)))
+                TextField(title, value: value, format: .number.precision(.fractionLength(0...3)))
+                    .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 110)
                     .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(.secondary).font(.caption)
+                unitLabel(unit)
             }
         }
     }
 
+    /// Fixed width so the fields line up whatever the unit is.
+    private func unitLabel(_ unit: String) -> some View {
+        Text(unit)
+            .foregroundStyle(.secondary)
+            .font(.caption)
+            .frame(width: 24, alignment: .leading)
+    }
+
     @ViewBuilder
-    private func optionalDoubleField(_ title: String, value: Binding<Double?>, unit: String, placeholder: String) -> some View {
+    private func optionalDoubleField(_ title: String, value: Binding<Double?>, unit: String) -> some View {
         LabeledContent(title) {
             HStack(spacing: 4) {
-                TextField(placeholder, value: value, format: .number.precision(.fractionLength(0...3)))
+                TextField(title, value: value, format: .number.precision(.fractionLength(0...3)),
+                          prompt: Text("None"))
+                    .labelsHidden()
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 110)
                     .multilineTextAlignment(.trailing)
-                Text(unit).foregroundStyle(.secondary).font(.caption)
+                unitLabel(unit)
             }
         }
     }

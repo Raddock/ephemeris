@@ -27,7 +27,7 @@
 <h2>The frame table</h2>
 <p>Each guide exposure is one row. The columns Ephemeris uses most:</p>
 <table class="spec">
-    <tr><td><code>Time</code></td><td>Seconds since the session started &mdash; the chart's X axis.</td></tr>
+    <tr><td><code>Time</code></td><td>Seconds since the session started &mdash; the chart's X axis, which shows the clock time under each elapsed time.</td></tr>
     <tr><td><code>dx, dy</code></td><td>Star offset from the lock position, in camera-frame pixels. Shown when the axis mode is <strong>dx / dy</strong>.</td></tr>
     <tr><td><code>RARawDistance, DECRawDistance</code></td><td>The same offset decomposed onto the sky axes &mdash; the <span class="tag-ra">RA</span> and <span class="tag-dec">Dec</span> lines on the chart. "Raw" means before the guide algorithm filters it.</td></tr>
     <tr><td><code>RAGuideDistance, DECGuideDistance</code></td><td>The offset <em>after</em> the guide algorithm (hysteresis, min-move, etc.) &mdash; what PHD2 actually computed a pulse from.</td></tr>

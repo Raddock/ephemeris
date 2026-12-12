@@ -56,7 +56,7 @@ struct RigProfilesWindow: View {
                             Text(profile.mountClass.displayName)
                             if profile.isImagingScaleConfigured {
                                 Text("·")
-                                Text(String(format: "%.2f\"/px", profile.imagingPixelScale))
+                                Text(String(format: "Imaging %.2f\"/px", profile.imagingPixelScale))
                                     .monospacedDigit()
                             }
                         }
@@ -78,7 +78,7 @@ struct RigProfilesWindow: View {
 
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                Text("Rigs are created automatically when you open or import PHD2 logs. The PHD2 profile name is the matching key — edit only the enrichment fields on the right.")
+                Text("Rigs are created automatically when you open or import PHD2 logs. Each rig is matched to its logs by the PHD2 profile name, or for ASIAir logs by the guide train, so that part can't be edited. Everything else on the right can.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 4) {

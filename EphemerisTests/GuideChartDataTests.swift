@@ -34,6 +34,47 @@ struct GuideChartDataTests {
                            domainLo: lo, domainHi: hi)
     }
 
+    // MARK: - Range lookup
+
+    /// The binary-search path must pick exactly the frames the full scan picks.
+    @Test func sortedRangeLookupMatchesFullScan() {
+        let entries = (0..<200).map { makeEntry(frame: $0, time: Double($0) * 2) }
+        let domains: [ClosedRange<Double>] = [
+            50...90,        // ordinary range, bounds on frames
+            51...89,        // bounds between frames
+            -20...10,       // starts before the session
+            390...500,      // runs past the end
+            101...101.5,    // between two frames: nothing inside
+            900...950,      // wholly after the session
+            -50...(-10),    // wholly before the session
+            0...398,        // everything
+        ]
+        for domain in domains {
+            let scanned = GuideChartData.candidateIndices(entries, domain: domain, timesSorted: false)
+            let searched = GuideChartData.candidateIndices(entries, domain: domain, timesSorted: true)
+            #expect(scanned == searched, "domain \(domain)")
+        }
+    }
+
+    @Test func sessionIndexFlagsOutOfOrderTimes() {
+        let ordered = makeSession(entries: (0..<10).map { makeEntry(frame: $0, time: Double($0)) })
+        #expect(GuideChartData.SessionIndex(session: ordered).timesSorted)
+        var entries = ordered.entries
+        entries[5].time = 2
+        #expect(!GuideChartData.SessionIndex(session: makeSession(entries: entries)).timesSorted)
+    }
+
+    @Test func modelBuiltWithACachedIndexMatchesOneBuiltWithout() {
+        let entries = (0..<20_000).map { makeEntry(frame: $0, time: Double($0), ra: sin(Double($0) / 7)) }
+        let session = makeSession(entries: entries)
+        let k = key(for: session, lo: 4000, hi: 9000)
+        let plain = GuideChartData(session: session, key: k)
+        let indexed = GuideChartData(session: session, key: k,
+                                     index: GuideChartData.SessionIndex(session: session))
+        #expect(plain.raPoints.map(\.id) == indexed.raPoints.map(\.id))
+        #expect(plain.maxSeriesMagnitudePx == indexed.maxSeriesMagnitudePx)
+    }
+
     @Test func smallSessionsPassThroughUndecimated() {
         let entries = (0..<500).map { makeEntry(frame: $0, time: Double($0), ra: sin(Double($0))) }
         let session = makeSession(entries: entries)

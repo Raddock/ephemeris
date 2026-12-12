@@ -24,15 +24,23 @@ nonisolated enum SessionStatsCalculator {
 
     /// Compute summary stats for a guide session using its raw (pre-algorithm) distances.
     /// `manualExclusionRanges` removes additional frames whose `time` falls within any range.
+    /// `timeRange`, when given, limits the whole calculation to frames inside it
+    /// (the chart's zoomed range): frames outside are neither included nor
+    /// counted as excluded, so the frame totals describe the range alone.
     static func calculate(
         _ session: GuideSession,
-        manualExclusionRanges: [ClosedRange<Double>] = []
+        manualExclusionRanges: [ClosedRange<Double>] = [],
+        timeRange: ClosedRange<Double>? = nil
     ) -> SessionStats {
         // Filter out boundary sentinels (NaN-valued non-included entries
         // inserted by `GuideSessionMerger`) before counting anything — they
         // are not real PHD2 frames and must not contribute to either the
         // included or excluded totals.
-        let realEntries = session.entries.filter { !$0.raRawDistance.isNaN }
+        let realEntries = session.entries.filter { entry in
+            guard !entry.raRawDistance.isNaN else { return false }
+            if let timeRange, !timeRange.contains(entry.time) { return false }
+            return true
+        }
         let included = realEntries.filter { entry in
             guard entry.included else { return false }
             for r in manualExclusionRanges where r.contains(entry.time) { return false }

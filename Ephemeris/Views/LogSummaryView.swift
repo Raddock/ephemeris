@@ -89,7 +89,8 @@ struct LogSummaryView: View {
                 stat("Total integration", value: formatDuration(stats.totalDurationSeconds))
                 stat("Frames", value: framesText)
                 if stats.pixelScale > 0 {
-                    stat("Pixel scale", value: String(format: "%.3f \"/px", stats.pixelScale))
+                    stat("Guide scale", value: String(format: "%.3f \"/px", stats.pixelScale))
+                        .help("The guide camera's pixel scale, from the log header. The imaging scale is set in Rig Profiles.")
                 }
                 Spacer()
             }

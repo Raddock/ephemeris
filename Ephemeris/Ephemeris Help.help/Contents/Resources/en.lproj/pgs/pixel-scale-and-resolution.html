@@ -25,8 +25,8 @@
 <h2>Guide scale vs imaging scale</h2>
 <p>Your rig has <strong>two</strong> pixel scales, and they are usually very different:</p>
 <table class="spec">
-    <tr><td><strong>Guide scale</strong></td><td>The guide camera through the guide optics. PHD2 computes it from the equipment profile and writes it into the log header as <code>Pixel scale = &hellip;</code>. Ephemeris uses it to convert the chart between pixels and arc-seconds.</td></tr>
-    <tr><td><strong>Imaging scale</strong></td><td>The imaging camera through the imaging optics. It never appears in the guide log &mdash; you enter it (or its ingredients) in Ephemeris's rig profile.</td></tr>
+    <tr><td><strong>Guide scale</strong></td><td>The guide camera through the guide optics. PHD2 computes it from the equipment profile and writes it into the log header as <code>Pixel scale = &hellip;</code>. Ephemeris uses it to convert the chart between pixels and arc-seconds. It is the figure labeled <strong>Guide scale</strong> in the Summary view, the stats strip, and the inspector.</td></tr>
+    <tr><td><strong>Imaging scale</strong></td><td>The imaging camera through the imaging optics. It never appears in the guide log &mdash; you enter it (or its ingredients) in Ephemeris's rig profile. It is the figure labeled <strong>Imaging</strong> beside each rig in the Rig Profiles window.</td></tr>
 </table>
 <p>A short guide scope often runs at 3&ndash;5″/px while the imaging train runs at well under 1″/px. PHD2 measures the star to a small fraction of a guide pixel, so a coarse guide scale still <em>measures</em> fine &mdash; but a coarse scale can't change what the imaging sensor <em>resolves</em>.</p>
 

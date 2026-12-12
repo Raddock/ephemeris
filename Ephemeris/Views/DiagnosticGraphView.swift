@@ -59,7 +59,24 @@ struct DiagnosticGraphView: View {
     /// doesn't V-dip to zero at session boundaries). Rebuilt only when the
     /// session or zoom changes, never per hover tick.
     private var currentData: DiagnosticChartData? {
-        seriesCache?.key == seriesKey ? seriesCache : nil
+        // Same session and series at another zoom range is still drawn until
+        // its replacement arrives, so a pan does not blank the line each step.
+        guard let cache = seriesCache,
+              cache.key.sessionID == seriesKey.sessionID,
+              cache.key.kind == seriesKey.kind
+        else { return nil }
+        return cache
+    }
+
+    private func makeData(_ key: DiagnosticChartData.Key) -> DiagnosticChartData {
+        let kind = kind
+        // Hands over the cached model so its per-session arrays are reused.
+        return DiagnosticChartData(session: session, key: key, value: { entry in
+            switch kind {
+            case .starMass: return Double(entry.starMass)
+            case .snr:      return entry.snr
+            }
+        }, reusing: seriesCache)
     }
 
     var body: some View {
@@ -82,16 +99,24 @@ struct DiagnosticGraphView: View {
             }
         }
         .task(id: seriesKey) {
-            let kind = kind
-            let data = DiagnosticChartData(session: session, key: seriesKey) { entry in
-                switch kind {
-                case .starMass: return Double(entry.starMass)
-                case .snr:      return entry.snr
-                }
+            // Same scheme as the guide chart: a wider window while panning,
+            // the exact range once it holds still. See ChartDataWindow.
+            let exact = seriesKey
+            let built = currentData.map { $0.key.domainLo...$0.key.domainHi }
+            if built == nil || !ChartDataWindow.canDraw(visibleDomain, from: built) {
+                let window = ChartDataWindow.padded(visibleDomain)
+                seriesCache = makeData(DiagnosticChartData.Key(
+                    sessionID: exact.sessionID, kind: exact.kind,
+                    domainLo: window.lowerBound, domainHi: window.upperBound))
             }
-            if !Task.isCancelled { seriesCache = data }
+            guard seriesCache?.key != exact else { return }
+            try? await Task.sleep(for: ChartDataWindow.settleDelay)
+            guard !Task.isCancelled else { return }
+            seriesCache = makeData(exact)
         }
         .chartXScale(domain: visibleDomain)
+        // The model can cover more than the visible range while panning.
+        .chartPlotStyle { $0.clipped() }
         .chartXAxis(.hidden)
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in

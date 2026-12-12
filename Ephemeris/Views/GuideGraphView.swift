@@ -33,6 +33,9 @@ struct GuideGraphView: View {
     @State private var dragRange: ClosedRange<Double>?
     @State private var lastDragRange: ClosedRange<Double>?
     @State private var chartCache: GuideChartData?
+    /// The session's zoom-independent index, built once per session and handed
+    /// to every model built after it.
+    @State private var sessionIndex: GuideChartData.SessionIndex?
 
     private var raColor: Color { Color(nsColor: .systemRed) }
     private var decColor: Color { Color(nsColor: .systemBlue) }
@@ -48,10 +51,35 @@ struct GuideGraphView: View {
                            domainHi: visibleDomain?.upperBound)
     }
 
-    /// The cached model, only if it matches the current key — a stale model from
-    /// another session or zoom level renders nothing rather than wrong data.
+    /// The cached model. A model from another session or axis mode renders
+    /// nothing rather than wrong data. A model for the same session at a
+    /// different zoom range is still drawn until its replacement arrives: the
+    /// values are right and only the edges may be short for a frame, where
+    /// blanking the chart would make it flicker on every step of a pan.
     private var currentData: GuideChartData? {
-        chartCache?.key == chartKey ? chartCache : nil
+        guard let cache = chartCache,
+              cache.key.sessionID == chartKey.sessionID,
+              cache.key.axisMode == chartKey.axisMode
+        else { return nil }
+        return cache
+    }
+
+    /// True when the cached model is for this session and axis mode and its
+    /// range still covers what is visible.
+    private var canDrawFromCache: Bool {
+        guard let key = currentData?.key else { return false }
+        let built: ClosedRange<Double>? = {
+            guard let lo = key.domainLo, let hi = key.domainHi, lo < hi else { return nil }
+            return lo...hi
+        }()
+        return ChartDataWindow.canDraw(visibleDomain, from: built)
+    }
+
+    /// Clock labels show seconds once the visible range is short enough for
+    /// neighboring ticks to fall inside the same minute.
+    private var clockShowsSeconds: Bool {
+        let domain = visibleDomain ?? fullDomain
+        return domain.upperBound - domain.lowerBound < 15 * 60
     }
 
     var body: some View {
@@ -65,10 +93,27 @@ struct GuideGraphView: View {
             }
         }
         .task(id: chartKey) {
-            let data = GuideChartData(session: session, key: chartKey)
-            // A superseded task must not clobber the newer model (main-actor
-            // ordering makes this near-impossible, but the guard is free).
-            if !Task.isCancelled { chartCache = data }
+            // Pan steps inside the cached window cost nothing; see ChartDataWindow.
+            let exact = chartKey
+            let index: GuideChartData.SessionIndex
+            if let cached = sessionIndex, cached.sessionID == session.id {
+                index = cached
+            } else {
+                index = GuideChartData.SessionIndex(session: session)
+                sessionIndex = index
+            }
+            if !canDrawFromCache {
+                let window = visibleDomain.map(ChartDataWindow.padded)
+                chartCache = GuideChartData(session: session, key: GuideChartData.Key(
+                    sessionID: exact.sessionID, axisMode: exact.axisMode,
+                    domainLo: window?.lowerBound, domainHi: window?.upperBound), index: index)
+            }
+            guard chartCache?.key != exact else { return }
+            // The range has changed but the cache still covers it. Once it
+            // holds still, rebuild for exactly what is visible.
+            try? await Task.sleep(for: ChartDataWindow.settleDelay)
+            guard !Task.isCancelled else { return }
+            chartCache = GuideChartData(session: session, key: exact, index: index)
         }
     }
 
@@ -119,7 +164,18 @@ struct GuideGraphView: View {
                 AxisTick().foregroundStyle(.secondary.opacity(0.55))
                 AxisValueLabel {
                     if let t = value.as(Double.self) {
-                        Text(formatTime(t)).font(.caption)
+                        // Elapsed time, with the clock time under it when the
+                        // log recorded when the session began.
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(ChartTimeFormat.elapsed(t)).font(.caption)
+                            if let clock = ChartTimeFormat.clock(
+                                t, startedAt: session.startedAt,
+                                showingSeconds: clockShowsSeconds) {
+                                Text(clock)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             }
@@ -347,15 +403,6 @@ struct GuideGraphView: View {
 
     // MARK: - Formatters
 
-    fileprivate func formatTime(_ seconds: Double) -> String {
-        let total = Int(seconds.rounded())
-        let h = total / 3600
-        let m = (total % 3600) / 60
-        let s = total % 60
-        if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
-        return String(format: "%d:%02d", m, s)
-    }
-
     fileprivate func formatY(_ value: Double) -> String {
         switch chartState.units {
         case .pixels:
@@ -448,13 +495,13 @@ private struct HoverCard: View {
         String(format: "%.1f", entry.snr)
     }
 
+    /// Elapsed time, then the clock time when the log recorded a session start.
     private var timeText: String {
-        let total = Int(entry.time.rounded())
-        let h = total / 3600
-        let m = (total % 3600) / 60
-        let s = total % 60
-        if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
-        return String(format: "%d:%02d", m, s)
+        let elapsed = ChartTimeFormat.elapsed(entry.time)
+        guard let clock = ChartTimeFormat.clock(entry.time, startedAt: session.startedAt,
+                                                showingSeconds: true)
+        else { return elapsed }
+        return "\(elapsed) · \(clock)"
     }
 
     /// Surface an INFO entry near this frame so dither/settling spikes self-explain.

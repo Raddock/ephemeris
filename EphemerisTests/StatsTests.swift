@@ -163,6 +163,60 @@ struct StatsTests {
         #expect(stats.rmsTotal >= max(stats.rmsRA, stats.rmsDec) - 1e-9)
     }
 
+    // MARK: - Time range (zoomed chart)
+
+    /// A quiet first half and a noisy second half, one frame per second.
+    private func twoPartSession() -> GuideSession {
+        var s = GuideSession()
+        s.entries = (1...10).map { i in
+            let noisy = i > 5
+            let sign: Double = i.isMultiple(of: 2) ? 1 : -1
+            return entry(frame: i, time: Double(i),
+                         raRaw: sign * (noisy ? 2.0 : 0.1), decRaw: 0, included: i != 8)
+        }
+        return s
+    }
+
+    @Test func timeRangeLimitsStatsToFramesInside() {
+        let s = twoPartSession()
+        let quiet = SessionStatsCalculator.calculate(s, timeRange: 1...5)
+        let noisy = SessionStatsCalculator.calculate(s, timeRange: 6...10)
+        #expect(quiet.includedFrames == 5)
+        #expect(quiet.excludedFrames == 0)
+        #expect(abs(quiet.peakRA - 0.12) < 1e-9)   // mean -0.02, extreme +0.1
+        #expect(quiet.rmsRA < 0.11)
+        // Frame 8 is excluded by the log and lies inside this range.
+        #expect(noisy.includedFrames == 4)
+        #expect(noisy.excludedFrames == 1)
+        #expect(noisy.rmsRA > 1.9)
+    }
+
+    @Test func nilTimeRangeMatchesWholeSession() {
+        let s = twoPartSession()
+        #expect(SessionStatsCalculator.calculate(s, timeRange: nil) == SessionStatsCalculator.calculate(s))
+    }
+
+    @Test func timeRangeCombinesWithManualExclusions() {
+        let s = twoPartSession()
+        let stats = SessionStatsCalculator.calculate(
+            s, manualExclusionRanges: [2...3], timeRange: 1...5)
+        #expect(stats.includedFrames == 3)
+        #expect(stats.excludedFrames == 2)
+    }
+
+    @Test func timeRangeBetweenFramesHasNoIncludedFrames() {
+        // A zoom into a gap measures nothing; views check includedFrames
+        // before grading the zero RMS this returns.
+        let stats = SessionStatsCalculator.calculate(twoPartSession(), timeRange: 5.2...5.8)
+        #expect(stats.includedFrames == 0)
+        #expect(stats.rmsTotal == 0)
+    }
+
+    @Test func timeRangeWithNoFramesIsEmpty() {
+        let stats = SessionStatsCalculator.calculate(twoPartSession(), timeRange: 100...200)
+        #expect(stats == .empty)
+    }
+
     // MARK: - Helpers
 
     private func entry(

@@ -25,6 +25,9 @@ struct SessionInspectorView: View {
     let section: GuideLog.SectionRef
     @Binding var selectedTime: Double?
     let manualExclusions: [ClosedRange<Double>]
+    /// The chart's zoomed range. The Statistics card follows it; the Session
+    /// card always describes the whole session.
+    let viewport: ChartViewport
 
     @Environment(RigProfileStore.self) private var rigStore
     @Environment(\.ephemerisLibrary) private var library
@@ -167,32 +170,23 @@ struct SessionInspectorView: View {
 
     @ViewBuilder
     private func guideContent(_ s: GuideSession) -> some View {
-        let stats = SessionStatsCalculator.calculate(s, manualExclusionRanges: manualExclusions)
+        let sessionStats = SessionStatsCalculator.calculate(s, manualExclusionRanges: manualExclusions)
         InspectorCard("Session", systemImage: "calendar") {
-            LabeledContent("Frames", value: framesValue(stats: stats, total: s.frameCount))
+            LabeledContent("Frames", value: framesValue(stats: sessionStats, total: s.frameCount))
             LabeledContent("Duration", value: formatDuration(s.duration))
             if let date = s.startedAt {
                 LabeledContent("Started", value: date.formatted(date: .abbreviated, time: .shortened))
             }
         }
 
-        InspectorCard("Statistics", systemImage: "chart.bar.xaxis") {
-            colorStatRow("RMS RA", value: distance(stats.rmsRA, scale: s.pixelScale), tint: raTint)
-            colorStatRow("RMS Dec", value: distance(stats.rmsDec, scale: s.pixelScale), tint: decTint)
-            LabeledContent("Total RMS") {
-                Text(distance(stats.rmsTotal, scale: s.pixelScale))
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-            }
-            colorStatRow("Peak RA", value: distance(stats.peakRA, scale: s.pixelScale), tint: raTint)
-            colorStatRow("Peak Dec", value: distance(stats.peakDec, scale: s.pixelScale), tint: decTint)
-            colorStatRow("Drift RA", value: drift(stats.driftRA, scale: s.pixelScale), tint: raTint)
-            colorStatRow("Drift Dec", value: drift(stats.driftDec, scale: s.pixelScale), tint: decTint)
-            LabeledContent("Polar align", value: polarAlign(stats.polarAlignErrorArcmin))
-        }
+        // Its own view: it alone follows the chart's zoom, so exploring the
+        // chart does not re-render the rest of the inspector (which would
+        // re-run the recommender and collapse any expanded observation).
+        InspectorStatisticsCard(session: s, manualExclusions: manualExclusions, viewport: viewport)
 
         InspectorCard("Optics", systemImage: "camera.aperture") {
-            LabeledContent("Pixel scale", value: String(format: "%.3f \"/px", s.pixelScale))
+            LabeledContent("Guide scale", value: String(format: "%.3f \"/px", s.pixelScale))
+                .help("The guide camera's pixel scale, from the log header. The imaging scale is set in Rig Profiles.")
             if s.declination != 0 {
                 LabeledContent("Declination", value: String(format: "%.1f°", s.declination * 180.0 / .pi))
             }
@@ -253,19 +247,6 @@ struct SessionInspectorView: View {
     private var raTint: Color { Color(nsColor: .systemRed) }
     private var decTint: Color { Color(nsColor: .systemBlue) }
 
-    private func colorStatRow(_ label: String, value: String, tint: Color) -> some View {
-        LabeledContent {
-            Text(value)
-                .foregroundStyle(tint)
-                .monospacedDigit()
-        } label: {
-            HStack(spacing: 6) {
-                Circle().fill(tint).frame(width: 7, height: 7)
-                Text(label)
-            }
-        }
-    }
-
     private func colorLabeledRow(_ label: String, value: String, tint: Color) -> some View {
         LabeledContent {
             Text(value).foregroundStyle(.secondary)
@@ -316,7 +297,7 @@ struct SessionInspectorView: View {
             || d.calibrationDistancePx != nil || d.assumeOrthogonalAxes != nil {
             InspectorCard("Configuration", systemImage: "gearshape") {
                 if let v = d.pixelScale {
-                    LabeledContent("Pixel scale", value: String(format: "%.3f \"/px", v))
+                    LabeledContent("Guide scale", value: String(format: "%.3f \"/px", v))
                 }
                 if let v = d.exposureMs {
                     LabeledContent("Exposure", value: "\(v) ms")
@@ -394,11 +375,85 @@ struct SessionInspectorView: View {
 
     private let directionOrder: [CalibrationEntry.Direction] = [.west, .east, .north, .south, .backlash]
 
-    private func framesValue(stats: SessionStats, total: Int) -> String {
-        if stats.excludedFrames > 0 {
-            return "\(stats.includedFrames) included · \(stats.excludedFrames) excluded"
+    private func trimQuotes(_ s: String) -> String {
+        var t = s
+        if t.hasPrefix("\"") { t.removeFirst() }
+        if t.hasSuffix("\"") { t.removeLast() }
+        return t
+    }
+
+    private func formatDuration(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        if h > 0 { return String(format: "%dh %02dm", h, m) }
+        if m > 0 { return String(format: "%dm %02ds", m, sec) }
+        return "\(sec)s"
+    }
+}
+
+private func framesValue(stats: SessionStats, total: Int) -> String {
+    if stats.excludedFrames > 0 {
+        return "\(stats.includedFrames) included · \(stats.excludedFrames) excluded"
+    }
+    return "\(total)"
+}
+
+/// The inspector's Statistics card. When the chart is zoomed its figures cover
+/// the visible range only, and the card says so; otherwise the whole session.
+private struct InspectorStatisticsCard: View {
+    let session: GuideSession
+    let manualExclusions: [ClosedRange<Double>]
+    let viewport: ChartViewport
+
+    private var raTint: Color { Color(nsColor: .systemRed) }
+    private var decTint: Color { Color(nsColor: .systemBlue) }
+
+    var body: some View {
+        let range = viewport.statsDomain
+        let stats = SessionStatsCalculator.calculate(
+            session, manualExclusionRanges: manualExclusions, timeRange: range)
+        let scale = session.pixelScale
+        InspectorCard("Statistics", systemImage: "chart.bar.xaxis") {
+            if let range {
+                LabeledContent("Visible range", value: ChartTimeFormat.elapsedRange(range))
+                    .foregroundStyle(Color.accentColor)
+                    .help("The chart is zoomed, so these statistics cover the visible range only. Reset zoom to see the whole session.")
+                LabeledContent("Frames", value: framesValue(
+                    stats: stats, total: stats.includedFrames + stats.excludedFrames))
+            }
+            if stats.includedFrames > 0 {
+                colorStatRow("RMS RA", value: distance(stats.rmsRA, scale: scale), tint: raTint)
+                colorStatRow("RMS Dec", value: distance(stats.rmsDec, scale: scale), tint: decTint)
+                LabeledContent("Total RMS") {
+                    Text(distance(stats.rmsTotal, scale: scale))
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                }
+                colorStatRow("Peak RA", value: distance(stats.peakRA, scale: scale), tint: raTint)
+                colorStatRow("Peak Dec", value: distance(stats.peakDec, scale: scale), tint: decTint)
+                colorStatRow("Drift RA", value: drift(stats.driftRA, scale: scale), tint: raTint)
+                colorStatRow("Drift Dec", value: drift(stats.driftDec, scale: scale), tint: decTint)
+                LabeledContent("Polar align", value: polarAlign(stats.polarAlignErrorArcmin))
+            } else {
+                // Nothing was measured, so show nothing that reads as a result.
+                Text(range == nil ? "No usable frames in this session."
+                                  : "No usable frames in the visible range.")
+                    .foregroundStyle(.secondary)
+            }
         }
-        return "\(total)"
+    }
+
+    private func colorStatRow(_ label: String, value: String, tint: Color) -> some View {
+        LabeledContent {
+            Text(value)
+                .foregroundStyle(tint)
+                .monospacedDigit()
+        } label: {
+            HStack(spacing: 6) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                Text(label)
+            }
+        }
     }
 
     /// Show both pixel and arcsec values so the inspector tells the full story
@@ -416,21 +471,6 @@ struct SessionInspectorView: View {
     private func polarAlign(_ arcmin: Double?) -> String {
         guard let v = arcmin else { return "—" }
         return String(format: "%.2f′", v)
-    }
-
-    private func trimQuotes(_ s: String) -> String {
-        var t = s
-        if t.hasPrefix("\"") { t.removeFirst() }
-        if t.hasSuffix("\"") { t.removeLast() }
-        return t
-    }
-
-    private func formatDuration(_ seconds: Double) -> String {
-        let s = Int(seconds.rounded())
-        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        if h > 0 { return String(format: "%dh %02dm", h, m) }
-        if m > 0 { return String(format: "%dm %02ds", m, sec) }
-        return "\(sec)s"
     }
 }
 

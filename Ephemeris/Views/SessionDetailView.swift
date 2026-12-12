@@ -26,6 +26,7 @@ struct SessionDetailView: View {
     let filename: String?
     @Binding var inspectorVisible: Bool
     let chartState: ChartViewState
+    let viewport: ChartViewport
     @Binding var selectedTime: Double?
     @Binding var manualExclusions: [ClosedRange<Double>]
 
@@ -165,6 +166,7 @@ struct SessionDetailView: View {
             GuideSessionDetail(
                 session: log.guideSessions[i],
                 chartState: chartState,
+                viewport: viewport,
                 selectedTime: $selectedTime,
                 manualExclusions: $manualExclusions
             )
@@ -257,19 +259,14 @@ struct SessionDetailView: View {
 private struct GuideSessionDetail: View {
     let session: GuideSession
     let chartState: ChartViewState
+    let viewport: ChartViewport
     @Binding var selectedTime: Double?
     @Binding var manualExclusions: [ClosedRange<Double>]
 
     @Environment(RigProfileStore.self) private var rigStore
-    @Environment(\.openWindow) private var openWindow
 
     @State private var hoverTime: Double?
-    @State private var visibleDomain: ClosedRange<Double>?
     @State private var showFrequencyAnalysis = false
-
-    private var stats: SessionStats {
-        SessionStatsCalculator.calculate(session, manualExclusionRanges: manualExclusions)
-    }
 
     /// The rig key from this session's header (PHD2 profile name, or the ASIAir
     /// guide-train key), used to look up a matching rig.
@@ -292,12 +289,24 @@ private struct GuideSessionDetail: View {
     }
 
     private var effectiveDomain: ClosedRange<Double> {
-        visibleDomain ?? fullDomain
+        viewport.visibleDomain ?? fullDomain
+    }
+
+    /// The chart's drag-to-zoom writes through here, so a zoom updates the
+    /// shared viewport (and with it the statistics) in one step.
+    private var visibleDomainBinding: Binding<ClosedRange<Double>?> {
+        Binding(get: { viewport.visibleDomain }, set: { viewport.zoom(to: $0) })
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            statsStrip
+            SessionStatsStrip(
+                session: session,
+                chartState: chartState,
+                viewport: viewport,
+                manualExclusions: manualExclusions,
+                matchedProfile: matchedProfile
+            )
             Divider()
             chartStack
         }
@@ -306,10 +315,10 @@ private struct GuideSessionDetail: View {
             // that falls outside the current zoom window, expand the chart
             // back to the full session domain so the rule is visible. Without
             // this the click looks like a no-op.
-            guard let t = new, let current = visibleDomain else { return }
+            guard let t = new, let current = viewport.visibleDomain else { return }
             if !current.contains(t) {
                 withAnimation(.easeInOut(duration: 0.2)) {
-                    visibleDomain = nil
+                    viewport.reset()
                 }
             }
         }
@@ -335,12 +344,12 @@ private struct GuideSessionDetail: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    visibleDomain = nil
+                    viewport.reset()
                 } label: {
                     Label("Reset zoom", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
                 .help("Reset chart to full session range")
-                .disabled(visibleDomain == nil)
+                .disabled(!viewport.isZoomed)
                 .keyboardShortcut("0", modifiers: [.command])
             }
         }
@@ -364,7 +373,7 @@ private struct GuideSessionDetail: View {
                     chartState: chartState,
                     hoverTime: $hoverTime,
                     selectedTime: selectedTime,
-                    visibleDomain: $visibleDomain,
+                    visibleDomain: visibleDomainBinding,
                     fullDomain: fullDomain,
                     manualExclusions: $manualExclusions
                 )
@@ -374,7 +383,9 @@ private struct GuideSessionDetail: View {
                             session: session,
                             chartState: chartState,
                             activeTime: activeTime,
-                            visibleDomain: visibleDomain,
+                            // The settled range, like the statistics: the
+                            // cluster is not recomputed on every step of a pan.
+                            visibleDomain: viewport.statsDomain,
                             manualExclusions: manualExclusions
                         )
                         .padding(.trailing, 24)
@@ -405,32 +416,82 @@ private struct GuideSessionDetail: View {
                     )
                     .frame(height: 80)
                 }
+
+                if let visible = viewport.visibleDomain {
+                    ZoomScrubber(
+                        visibleDomain: visible,
+                        fullDomain: fullDomain,
+                        onPan: { viewport.pan(toStart: $0, within: fullDomain) },
+                        valueDescription: ChartTimeFormat.elapsedRange(visible)
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 6)
+                }
+            }
+            .background {
+                // Scrolling over a zoomed chart slides it along the session.
+                ScrollWheelCatcher(isEnabled: viewport.isZoomed) { delta, width in
+                    guard let visible = viewport.visibleDomain else { return }
+                    let length = visible.upperBound - visible.lowerBound
+                    viewport.pan(bySeconds: -Double(delta / width) * length, within: fullDomain)
+                }
             }
         }
     }
+}
 
-    private var statsStrip: some View {
+/// The row of headline figures above a session's chart. Its own view so it
+/// re-renders when the statistics range settles, not on every hover or pan step.
+private struct SessionStatsStrip: View {
+    let session: GuideSession
+    let chartState: ChartViewState
+    let viewport: ChartViewport
+    let manualExclusions: [ClosedRange<Double>]
+    let matchedProfile: RigProfile?
+
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        // One statistics pass per render. When the chart is zoomed the whole
+        // strip describes the visible range, and says so.
+        let range = viewport.statsDomain
+        let stats = SessionStatsCalculator.calculate(
+            session, manualExclusionRanges: manualExclusions, timeRange: range)
+        strip(stats: stats, range: range)
+    }
+
+    private func strip(stats: SessionStats, range: ClosedRange<Double>?) -> some View {
         HStack(alignment: .top, spacing: 22) {
-            stat("Frames", value: framesText)
-            stat("Duration", value: formatDuration(session.duration))
-            stat("Pixel scale", value: String(format: "%.3f \"/px", session.pixelScale))
+            if let range {
+                stat("Visible range", value: ChartTimeFormat.elapsedRange(range), tint: .accentColor)
+                    .help("The chart is zoomed, so these statistics cover the visible range only. Reset zoom (⌘0) to see the whole session.")
+            }
+            stat("Frames", value: framesText(stats))
+            stat("Duration", value: formatDuration(range.map { $0.upperBound - $0.lowerBound } ?? session.duration))
+            stat("Guide scale", value: String(format: "%.3f \"/px", session.pixelScale))
+                .help("The guide camera's pixel scale, from the log header. The imaging scale is set in Rig Profiles.")
             Divider().frame(height: 36).padding(.horizontal, 4)
-            stat("RMS RA", value: distanceText(stats.rmsRA), tint: raTint, prominent: true)
-            stat("RMS Dec", value: distanceText(stats.rmsDec), tint: decTint, prominent: true)
-            stat("Total RMS", value: distanceText(stats.rmsTotal), prominent: true, emphasised: true)
+            stat("RMS RA", value: distanceText(stats.rmsRA, stats), tint: raTint, prominent: true)
+            stat("RMS Dec", value: distanceText(stats.rmsDec, stats), tint: decTint, prominent: true)
+            stat("Total RMS", value: distanceText(stats.rmsTotal, stats), prominent: true, emphasised: true)
             Divider().frame(height: 36).padding(.horizontal, 4)
-            stat("Peak RA", value: distanceText(stats.peakRA), tint: raTint)
-            stat("Peak Dec", value: distanceText(stats.peakDec), tint: decTint)
+            stat("Peak RA", value: distanceText(stats.peakRA, stats), tint: raTint)
+            stat("Peak Dec", value: distanceText(stats.peakDec, stats), tint: decTint)
             if let profile = matchedProfile, profile.isImagingScaleConfigured {
-                Divider().frame(height: 36).padding(.horizontal, 4)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Verdict")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    ImagingScaleVerdictChip(
-                        rmsArcsec: stats.rmsTotal * session.pixelScale,
-                        imagingPixelScale: profile.imagingPixelScale
-                    )
+                // No usable frames (an empty zoom range, or everything
+                // excluded) means no measurement: a zero RMS must not be
+                // graded as perfect guiding.
+                if stats.includedFrames > 0 {
+                    Divider().frame(height: 36).padding(.horizontal, 4)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Verdict")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        ImagingScaleVerdictChip(
+                            rmsArcsec: stats.rmsTotal * session.pixelScale,
+                            imagingPixelScale: profile.imagingPixelScale
+                        )
+                    }
                 }
             } else if matchedProfile == nil {
                 Divider().frame(height: 36).padding(.horizontal, 4)
@@ -455,14 +516,17 @@ private struct GuideSessionDetail: View {
     private var raTint: Color { Color(nsColor: .systemRed) }
     private var decTint: Color { Color(nsColor: .systemBlue) }
 
-    private var framesText: String {
+    private func framesText(_ stats: SessionStats) -> String {
+        // The stats count only frames inside the range, so their sum is the
+        // right total whether or not the chart is zoomed.
+        let total = stats.includedFrames + stats.excludedFrames
         if stats.excludedFrames > 0 {
-            return "\(stats.includedFrames) / \(session.frameCount)"
+            return "\(stats.includedFrames) / \(total)"
         }
-        return "\(session.frameCount)"
+        return "\(total)"
     }
 
-    private func distanceText(_ valuePx: Double) -> String {
+    private func distanceText(_ valuePx: Double, _ stats: SessionStats) -> String {
         guard stats.includedFrames > 0 else { return "—" }
         let v = SessionStats.display(valuePx, as: chartState.units, pixelScale: session.pixelScale)
         switch chartState.units {
