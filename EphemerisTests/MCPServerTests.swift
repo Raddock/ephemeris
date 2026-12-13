@@ -115,13 +115,6 @@ struct MCPContentGateTests {
         #expect(!MCPConnectionHandler.isAcceptableAccept("text/html"))
     }
 
-    @Test func protocolVersionHeaderValidated() {
-        #expect(MCPConnectionHandler.isSupportedProtocolVersionHeader(nil))
-        #expect(MCPConnectionHandler.isSupportedProtocolVersionHeader("2025-06-18"))
-        #expect(MCPConnectionHandler.isSupportedProtocolVersionHeader("2024-11-05"))
-        #expect(!MCPConnectionHandler.isSupportedProtocolVersionHeader("1999-01-01"))
-    }
-
     @Test func hostCheckIsCaseInsensitiveAndTolerant() {
         #expect(MCPConnectionHandler.isLoopbackHost("LOCALHOST"))
         #expect(MCPConnectionHandler.isLoopbackHost("localhost."))
@@ -250,19 +243,24 @@ struct MCPProtocolHandlerTests {
         }
     }
 
-    /// Parity tripwire: the standalone helper pins the shared five-tool subset in
-    /// tools/ephemeris-mcp (CatalogTests.catalogContainsTheEmbeddedServerSubset).
-    /// search/fetch are embedded-only by design — they exist for ChatGPT's
-    /// deep-research retrieval contract, which can't reach a stdio helper.
+    /// Parity tripwire: the standalone helper pins the same thirteen names in
+    /// tools/ephemeris-mcp (CatalogTests.catalogMatchesTheEmbeddedServer), so a
+    /// client sees one catalog on either transport. search/fetch are
+    /// embedded-only by design: they are ChatGPT's retrieval contract, and
+    /// ChatGPT never launches the stdio helper.
     @Test func toolsListReturnsFullCatalog() throws {
         let handler = try makeHandler()
         let response = try #require(try call(handler, #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#))
         let result = try #require(response["result"] as? [String: Any])
         let tools = try #require(result["tools"] as? [[String: Any]])
         let names = Set(tools.compactMap { $0["name"] as? String })
-        #expect(names == ["list_rigs", "list_nights", "list_observations",
-                          "get_aggregate_stats", "get_corpus_summary",
+        #expect(names == ["list_rigs", "get_rig", "list_nights", "get_night",
+                          "list_sessions", "list_observations", "get_observation",
+                          "list_annotations", "list_ga_results", "list_targets",
+                          "get_help_topic", "get_aggregate_stats", "get_corpus_summary",
                           "search", "fetch"])
+        // Order is part of the contract: clients cache the list.
+        #expect(tools.first?["name"] as? String == "get_corpus_summary")
     }
 
     @Test func searchRequiresQueryAndFetchValidatesIds() throws {
@@ -332,7 +330,7 @@ struct MCPProtocolHandlerTests {
             handler,
             #"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"delete_everything","arguments":{}}}"#))
         let error = try #require(response["error"] as? [String: Any])
-        #expect(error["code"] as? Int == -32601)
+        #expect(error["code"] as? Int == -32602)
     }
 
     @Test func listRigsSucceedsOnEmptyLibrary() throws {
@@ -344,5 +342,330 @@ struct MCPProtocolHandlerTests {
         #expect(result["isError"] as? Bool == false)
         let content = try #require(result["content"] as? [[String: Any]])
         #expect(content.first?["type"] as? String == "text")
+    }
+
+    /// A tool that rejects its arguments reports a failed call, and a supplied
+    /// but unparseable id never widens the query to the whole library.
+    @Test func toolArgumentErrorsAreFlagged() throws {
+        let handler = try makeHandler()
+        for (tool, arguments) in [("search", "{}"),
+                                  ("get_rig", #"{"rig_id":"nope"}"#),
+                                  ("list_sessions", #"{"night_id":"nope"}"#),
+                                  ("list_ga_results", #"{"rig_id":"nope"}"#),
+                                  ("get_help_topic", #"{"topic_id":"no-such-topic"}"#)] {
+            let response = try #require(try call(
+                handler,
+                #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(tool)","arguments":\#(arguments)}}"#))
+            let result = try #require(response["result"] as? [String: Any])
+            #expect(result["isError"] as? Bool == true, "\(tool) should flag its error")
+        }
+    }
+
+    @Test func detailToolsSucceedOnEmptyLibrary() throws {
+        let handler = try makeHandler()
+        for tool in ["list_sessions", "list_annotations", "list_ga_results", "list_targets"] {
+            let response = try #require(try call(
+                handler,
+                #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"\#(tool)","arguments":{}}}"#))
+            let result = try #require(response["result"] as? [String: Any])
+            #expect(result["isError"] as? Bool == false)
+            let content = try #require(result["content"] as? [[String: Any]])
+            let text = try #require(content.first?["text"] as? String)
+            let rows = try #require(try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [Any])
+            #expect(rows.isEmpty)
+        }
+    }
+
+    @Test func helpTopicReturnsTitleAndSummary() throws {
+        let handler = try makeHandler()
+        let response = try #require(try call(
+            handler,
+            #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_help_topic","arguments":{"topic_id":"guiding-assistant"}}}"#))
+        let result = try #require(response["result"] as? [String: Any])
+        let content = try #require(result["content"] as? [[String: Any]])
+        let text = try #require(content.first?["text"] as? String)
+        #expect(text.contains("The Guiding Assistant"))
+        // Every topic the app knows has a summary to return.
+        #expect(MCPHelpSummaries.byTopicID.count == 21)
+        #expect(MCPHelpSummaries.byTopicID.keys.allSatisfy { HelpTopic(rawValue: $0) != nil })
+    }
+
+    @Test func initializeCarriesInstructions() throws {
+        let handler = try makeHandler()
+        let response = try #require(try call(handler, #"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#))
+        let result = try #require(response["result"] as? [String: Any])
+        #expect((result["instructions"] as? String)?.contains("source_authority") == true)
+        // ChatGPT reads only the first 512 characters; the rule must fit there.
+        let opening = String(MCPProtocolHandler.instructions.prefix(512))
+        #expect(opening.contains("get_corpus_summary"))
+        #expect(opening.contains("source_authority"))
+    }
+}
+
+// MARK: - Stateless revision (2026-07-28)
+
+@Suite("MCP stateless protocol")
+@MainActor
+struct MCPStatelessProtocolTests {
+
+    private static let meta = #""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}"#
+
+    private func makeHandler() throws -> MCPProtocolHandler {
+        MCPProtocolHandler(library: try EphemerisLibrary(inMemory: true))
+    }
+
+    private func send(_ handler: MCPProtocolHandler, _ json: String,
+                      headers: MCPRequestHeaders?) throws -> (status: Int, json: [String: Any]) {
+        let reply = handler.respond(to: Data(json.utf8), headers: headers)
+        let body = try #require(reply.body)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        return (reply.status, object)
+    }
+
+    private func headers(_ method: String, name: String? = nil, version: String? = "2026-07-28") -> MCPRequestHeaders {
+        MCPRequestHeaders(protocolVersion: version, method: method, name: name)
+    }
+
+    @Test func discoverNeedsNoHandshake() throws {
+        let handler = try makeHandler()
+        let (status, response) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":"d1","method":"server/discover","params":{\#(Self.meta)}}"#,
+            headers: headers("server/discover"))
+        #expect(status == 200)
+        let result = try #require(response["result"] as? [String: Any])
+        #expect(result["resultType"] as? String == "complete")
+        #expect((result["supportedVersions"] as? [String])?.first == "2026-07-28")
+        #expect((result["supportedVersions"] as? [String])?.contains("2025-06-18") == true)
+        #expect(result["cacheScope"] as? String == "private")
+        #expect(result["ttlMs"] as? Int != nil)
+        #expect((result["capabilities"] as? [String: Any])?["tools"] != nil)
+        let meta = try #require(result["_meta"] as? [String: Any])
+        let serverInfo = try #require(meta["io.modelcontextprotocol/serverInfo"] as? [String: Any])
+        #expect(serverInfo["name"] as? String == "ephemeris")
+    }
+
+    @Test func toolsListAndCallWorkWithoutInitialize() throws {
+        let handler = try makeHandler()
+        let (listStatus, list) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{\#(Self.meta)}}"#,
+            headers: headers("tools/list"))
+        #expect(listStatus == 200)
+        let listResult = try #require(list["result"] as? [String: Any])
+        #expect((listResult["tools"] as? [[String: Any]])?.count == MCPTools.all.count)
+        #expect(listResult["resultType"] as? String == "complete")
+        #expect(listResult["cacheScope"] as? String == "private")
+
+        let (callStatus, call) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_rigs","arguments":{},\#(Self.meta)}}"#,
+            headers: headers("tools/call", name: "list_rigs"))
+        #expect(callStatus == 200)
+        let callResult = try #require(call["result"] as? [String: Any])
+        #expect(callResult["resultType"] as? String == "complete")
+        #expect(callResult["isError"] as? Bool == false)
+        #expect(callResult["ttlMs"] == nil)   // tool results are not cacheable
+    }
+
+    @Test func unsupportedVersionListsWhatIsSupported() throws {
+        let handler = try makeHandler()
+        let body = #"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2099-01-01","io.modelcontextprotocol/clientCapabilities":{}}}}"#
+        let (status, response) = try send(handler, body, headers: headers("tools/list", version: "2099-01-01"))
+        #expect(status == 400)
+        let error = try #require(response["error"] as? [String: Any])
+        #expect(error["code"] as? Int == -32022)
+        let data = try #require(error["data"] as? [String: Any])
+        #expect(data["requested"] as? String == "2099-01-01")
+        #expect((data["supported"] as? [String])?.contains("2026-07-28") == true)
+    }
+
+    @Test func headerAndBodyMustAgree() throws {
+        let handler = try makeHandler()
+        let call = #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_rigs","arguments":{},\#(Self.meta)}}"#
+
+        for bad in [headers("tools/list", name: "list_rigs"),          // wrong method
+                    headers("tools/call", name: "list_nights"),        // wrong tool
+                    headers("tools/call"),                             // tool header missing
+                    headers("tools/call", name: "list_rigs", version: "2025-06-18"),
+                    MCPRequestHeaders(protocolVersion: "2026-07-28", method: nil, name: "list_rigs")] {
+            let (status, response) = try send(handler, call, headers: bad)
+            #expect(status == 400)
+            #expect((response["error"] as? [String: Any])?["code"] as? Int == -32020)
+        }
+
+        // The base64 sentinel form of the tool name is decoded before comparing.
+        let encoded = "=?base64?" + Data("list_rigs".utf8).base64EncodedString() + "?="
+        let (status, _) = try send(handler, call, headers: headers("tools/call", name: encoded))
+        #expect(status == 200)
+    }
+
+    @Test func missingClientCapabilitiesIsInvalidParams() throws {
+        let handler = try makeHandler()
+        let body = #"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#
+        let (status, response) = try send(handler, body, headers: headers("tools/list"))
+        #expect(status == 400)
+        #expect((response["error"] as? [String: Any])?["code"] as? Int == -32602)
+    }
+
+    /// Neither `initialize` nor `ping` exists in the stateless revision; an
+    /// unknown method is HTTP 404 with a JSON-RPC body, which is what tells a
+    /// client this is a current server and not a missing endpoint.
+    @Test func unknownMethodIs404WithJSONRPCError() throws {
+        let handler = try makeHandler()
+        let (status, response) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":1,"method":"ping","params":{\#(Self.meta)}}"#,
+            headers: headers("ping"))
+        #expect(status == 404)
+        #expect((response["error"] as? [String: Any])?["code"] as? Int == -32601)
+    }
+
+    /// An older client on the same endpoint still gets the handshake.
+    @Test func legacyClientIsServedAlongsideModern() throws {
+        let handler = try makeHandler()
+        let (status, response) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+            headers: MCPRequestHeaders(protocolVersion: nil, method: nil, name: nil))
+        #expect(status == 200)
+        let result = try #require(response["result"] as? [String: Any])
+        #expect(result["protocolVersion"] as? String == "2025-06-18")
+        #expect(result["resultType"] == nil)
+
+        let (listStatus, list) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            headers: MCPRequestHeaders(protocolVersion: "2025-06-18", method: nil, name: nil))
+        #expect(listStatus == 200)
+        #expect((list["result"] as? [String: Any])?["tools"] != nil)
+    }
+
+    @Test func unsupportedVersionHeaderIsRejectedForLegacyToo() throws {
+        let handler = try makeHandler()
+        let (status, response) = try send(
+            handler,
+            #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+            headers: MCPRequestHeaders(protocolVersion: "1999-01-01", method: nil, name: nil))
+        #expect(status == 400)
+        #expect((response["error"] as? [String: Any])?["code"] as? Int == -32022)
+    }
+}
+
+// MARK: - Client config writers
+
+@Suite("MCP client config")
+struct MCPClientConfigTests {
+
+    private let endpoint = MCPClientInstaller.Endpoint(
+        url: URL(string: "http://127.0.0.1:51234/mcp")!, token: "abc123")
+    private let openEndpoint = MCPClientInstaller.Endpoint(
+        url: URL(string: "http://127.0.0.1:51234/mcp")!, token: nil)
+
+    @Test func claudeCodeEntryIsTypedHTTPWithBearerHeader() throws {
+        let entry = MCPClientConfig.httpEntry(for: endpoint)
+        // Claude Code reads an entry with a url but no type as a stdio server.
+        #expect(entry["type"] as? String == "http")
+        #expect(entry["url"] as? String == "http://127.0.0.1:51234/mcp")
+        #expect((entry["headers"] as? [String: String])?["Authorization"] == "Bearer abc123")
+        #expect(MCPClientConfig.httpEntry(for: openEndpoint)["headers"] == nil)
+    }
+
+    @Test func jsonMergeKeepsOtherServersAndUnrelatedState() throws {
+        let existing = Data(#"{"numStartups":7,"mcpServers":{"other":{"command":"x"},"ephemeris":{"command":"/old/helper"}}}"#.utf8)
+        let merged = try MCPClientConfig.mergedJSON(existing: existing, entry: MCPClientConfig.httpEntry(for: endpoint))
+        #expect(merged.hadEntry)
+        let root = try #require(try JSONSerialization.jsonObject(with: merged.data) as? [String: Any])
+        #expect(root["numStartups"] as? Int == 7)
+        let servers = try #require(root["mcpServers"] as? [String: Any])
+        #expect((servers["other"] as? [String: Any])?["command"] as? String == "x")
+        let ours = try #require(servers["ephemeris"] as? [String: Any])
+        #expect(ours["command"] == nil)   // the old stdio entry is replaced, not blended
+        #expect(ours["type"] as? String == "http")
+
+        let fresh = try MCPClientConfig.mergedJSON(existing: nil, entry: ["command": "/helper"])
+        #expect(!fresh.hadEntry)
+        #expect(throws: (any Error).self) {
+            try MCPClientConfig.mergedJSON(existing: Data("[1,2]".utf8), entry: [:])
+        }
+    }
+
+    @Test func tomlAppendsATableToAnExistingFile() throws {
+        let existing = "model = \"gpt\"\n\n[tui]\nflag = true\n"
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(!edited.replacedExisting)
+        #expect(edited.text.hasPrefix(existing))
+        #expect(edited.text.contains("[mcp_servers.ephemeris]\nurl = \"http://127.0.0.1:51234/mcp\"\nhttp_headers = { Authorization = \"Bearer abc123\" }\n"))
+
+        let fromNothing = try CodexConfigEditor.upsert(into: "", endpoint: openEndpoint)
+        #expect(fromNothing.text == "[mcp_servers.ephemeris]\nurl = \"http://127.0.0.1:51234/mcp\"\n")
+    }
+
+    /// Reconnecting rewrites only how the server is reached. The user's own
+    /// settings under the same table, and every other table, survive.
+    @Test func tomlUpdateKeepsTheUsersOtherSettings() throws {
+        let existing = """
+        [mcp_servers.other]
+        command = "x"
+
+        [mcp_servers.ephemeris]
+        url = "http://127.0.0.1:1/mcp"
+        http_headers = { Authorization = "Bearer old" }
+        tool_timeout_sec = 90
+
+        [mcp_servers.ephemeris.tools.search]
+        approval_mode = "auto"
+
+        [tui]
+        flag = true
+        """
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(edited.replacedExisting)
+        #expect(!edited.text.contains("Bearer old"))
+        #expect(!edited.text.contains("127.0.0.1:1/mcp"))
+        #expect(edited.text.contains("url = \"http://127.0.0.1:51234/mcp\""))
+        #expect(edited.text.contains("tool_timeout_sec = 90"))
+        #expect(edited.text.contains("[mcp_servers.ephemeris.tools.search]\napproval_mode = \"auto\""))
+        #expect(edited.text.contains("[mcp_servers.other]\ncommand = \"x\""))
+        #expect(edited.text.contains("[tui]\nflag = true"))
+        // Running it again changes nothing.
+        #expect(try CodexConfigEditor.upsert(into: edited.text, endpoint: endpoint).text == edited.text)
+    }
+
+    @Test func tomlReplacesAStdioEntryIncludingMultiLineValues() throws {
+        let existing = """
+        [mcp_servers.ephemeris]
+        command = "/old/helper"
+        args = [
+          "--flag",
+          "value",
+        ]
+        enabled = true
+
+        [mcp_servers.ephemeris.env]
+        KEY = "v"
+        """
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(!edited.text.contains("command"))
+        #expect(!edited.text.contains("--flag"))
+        #expect(!edited.text.contains("KEY"))
+        #expect(edited.text.contains("enabled = true"))
+        #expect(edited.text.contains("url = "))
+    }
+
+    @Test func tomlRefusesLayoutsItCannotEditSafely() {
+        for layout in ["mcp_servers.ephemeris.url = \"x\"\n",
+                       "[mcp_servers]\nephemeris = { url = \"x\" }\n",
+                       "[mcp_servers.ephemeris]\nurl = \"a\"\n[mcp_servers.ephemeris]\nurl = \"b\"\n"] {
+            #expect(throws: (any Error).self) {
+                try CodexConfigEditor.upsert(into: layout, endpoint: endpoint)
+            }
+        }
+    }
+
+    @Test func claudeCodeCommandCarriesTheToken() {
+        #expect(MCPClientConfig.claudeCodeCommand(for: endpoint)
+                == #"claude mcp add --transport http --scope user ephemeris http://127.0.0.1:51234/mcp --header "Authorization: Bearer abc123""#)
+        #expect(!MCPClientConfig.claudeCodeCommand(for: openEndpoint).contains("--header"))
     }
 }

@@ -93,6 +93,11 @@ final class MCPConnectionHandler: @unchecked Sendable {
             // as "wrong URL" to clients probing for stream support.
             send(connection: connection, statusCode: 405, body: Data("method not allowed\n".utf8),
                  contentType: "text/plain", extraHeaders: ["Allow": "POST"])
+        case ("DELETE", "/mcp"):
+            // Older revisions ended a session with DELETE. This server keeps no
+            // sessions, and the 2026-07-28 revision says to answer 405.
+            send(connection: connection, statusCode: 405, body: Data("method not allowed\n".utf8),
+                 contentType: "text/plain", extraHeaders: ["Allow": "POST"])
         case ("GET", "/"), ("GET", "/health"):
             send(connection: connection, statusCode: 200, body: Data("ephemeris-mcp running\n".utf8), contentType: "text/plain")
         default:
@@ -137,13 +142,6 @@ final class MCPConnectionHandler: @unchecked Sendable {
             || types.contains("*/*") || types.contains("application/*")
     }
 
-    /// `MCP-Protocol-Version` (required from clients since 2025-06-18): absent
-    /// falls back per spec; present-but-unsupported gets 400.
-    static func isSupportedProtocolVersionHeader(_ header: String?) -> Bool {
-        guard let header else { return true }
-        return MCPProtocolHandler.supportedProtocolVersions.contains(header.trimmingCharacters(in: .whitespaces))
-    }
-
     /// Bearer-token check. A nil requiredToken disables auth (the user turned
     /// the toggle off). Static so tests can exercise it directly.
     static func isAuthorized(_ authorizationHeader: String?, requiredToken: String?) -> Bool {
@@ -168,21 +166,19 @@ final class MCPConnectionHandler: @unchecked Sendable {
             send(connection: connection, statusCode: 406, body: Data("not acceptable\n".utf8), contentType: "text/plain")
             return
         }
-        guard Self.isSupportedProtocolVersionHeader(request.headers["mcp-protocol-version"]) else {
-            send(connection: connection, statusCode: 400, body: Data("unsupported MCP-Protocol-Version\n".utf8), contentType: "text/plain")
-            return
-        }
-        // Synchronously dispatch the JSON-RPC payload. The protocol handler runs on
-        // a non-main actor; we trampoline into the MainActor for the SwiftData reads.
+        // The protocol handler validates the MCP request headers against the
+        // body (and answers an unsupported MCP-Protocol-Version with the list of
+        // versions it does speak), so pass them through rather than gate here.
+        let headers = MCPRequestHeaders(protocolVersion: request.headers["mcp-protocol-version"],
+                                        method: request.headers["mcp-method"],
+                                        name: request.headers["mcp-name"])
+        // The SwiftData reads run on the MainActor; trampoline there to dispatch.
         Task { @MainActor in
             let protocolHandler = MCPProtocolHandler(library: library)
-            let responseData = protocolHandler.handle(requestData: request.body)
-            if let responseData {
-                send(connection: connection, statusCode: 200, body: responseData, contentType: "application/json")
-            } else {
-                // Notification-only payload — spec: 202 Accepted, no body.
-                send(connection: connection, statusCode: 202, body: Data(), contentType: "application/json")
-            }
+            let reply = protocolHandler.respond(to: request.body, headers: headers)
+            // A nil body is a notification-only payload: 202 Accepted, nothing to send.
+            send(connection: connection, statusCode: reply.status,
+                 body: reply.body ?? Data(), contentType: "application/json")
         }
     }
 

@@ -9,22 +9,24 @@ import Foundation
 ///    Apple does not guarantee. No tool may write, and the removed
 ///    EPHEMERIS_MCP_ALLOW_WRITES gate must never grow back.
 /// 2. **Parity with the embedded server.** The app's embedded HTTP server
-///    exposes a five-tool summary subset that must exist here under the same
-///    names. The embedded side pins the same list in EphemerisTests
-///    (MCPServerTests.toolsListReturnsFullCatalog) — change one and the other
-///    test fails, forcing a deliberate parity decision.
+///    exposes the same thirteen tools under the same names (plus `search` and
+///    `fetch`, which exist only there). The embedded side pins the list in
+///    EphemerisTests (MCPServerTests.toolsListReturnsFullCatalog): change one
+///    and the other test fails, forcing a deliberate parity decision.
 @Suite("MCP helper catalog")
 struct CatalogTests {
 
-    /// The summary tools both servers must expose under identical names.
+    /// The tools both servers must expose under identical names.
     private static let sharedWithEmbeddedServer: Set<String> = [
-        "list_rigs", "list_nights", "list_observations",
+        "list_rigs", "get_rig", "list_nights", "get_night", "list_sessions",
+        "list_observations", "get_observation", "list_annotations",
+        "list_ga_results", "list_targets", "get_help_topic",
         "get_aggregate_stats", "get_corpus_summary",
     ]
 
-    @Test func catalogContainsTheEmbeddedServerSubset() {
+    @Test func catalogMatchesTheEmbeddedServer() {
         let names = Set(Tools.all.map(\.name))
-        #expect(Self.sharedWithEmbeddedServer.isSubset(of: names))
+        #expect(names == Self.sharedWithEmbeddedServer)
     }
 
     @Test func catalogIsStrictlyReadOnly() {

@@ -7,8 +7,9 @@ import Observation
 /// per the MCP Streamable HTTP transport (POST → JSON response, synchronous).
 ///
 /// Per design doc §5.4 + the embedded-MCP feedback memory: the app hosts the server
-/// itself rather than shipping a separate stdio binary. Clients (Claude Desktop,
-/// Claude Code, any conformant MCP client) connect via http://127.0.0.1:PORT/mcp.
+/// itself rather than shipping a separate stdio binary. Clients that accept a
+/// local address (Claude Code, the ChatGPT desktop app, Codex) connect straight to
+/// http://127.0.0.1:PORT/mcp; Claude Desktop still goes through the stdio helper.
 ///
 /// Network: 127.0.0.1 only (no external interfaces). Requires
 /// `com.apple.security.network.server` entitlement.
@@ -97,6 +98,24 @@ final class MCPEmbeddedServer {
     var connectionURL: URL? {
         guard case .running(let port) = status else { return nil }
         return URL(string: "http://127.0.0.1:\(port)/mcp")
+    }
+
+    /// Turns the server on if it is off and waits for the listener to come up,
+    /// so a connect flow can write a URL with the real port. Returns nil when
+    /// the listener fails or does not report ready within a couple of seconds.
+    func ensureRunning() async -> URL? {
+        if connectionURL == nil { setEnabled(true) }
+        for _ in 0..<40 {
+            if let url = connectionURL { return url }
+            if case .failed = status { return nil }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return connectionURL
+    }
+
+    /// The token a client must send, or nil when the requirement is switched off.
+    var requiredAccessToken: String? {
+        requireAuth ? accessToken : nil
     }
 
     func start() {
@@ -195,7 +214,7 @@ final class MCPEmbeddedServer {
         }
 
         let handler = MCPConnectionHandler(library: library,
-                                           requiredToken: requireAuth ? accessToken : nil)
+                                           requiredToken: requiredAccessToken)
         connection.start(queue: .global(qos: .userInitiated))
         handler.handle(connection: connection)
 

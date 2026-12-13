@@ -4,6 +4,15 @@
 
 ## Unreleased (on `main`, no version yet)
 
+**One MCP connection shared by Claude Code and ChatGPT**, built 2026-12-13 on branch `mcp-shared-http`. Record: `docs/decisions/2026-12-13-shared-local-mcp-endpoint.md`.
+
+- **Claude Code and ChatGPT connect to the embedded server's local address.** The MCP Server window has three tiles: Claude Code (`~/.claude.json`, a `"type": "http"` entry), ChatGPT (`~/.codex/config.toml`, shared by the ChatGPT desktop app and Codex), and Claude Desktop (unchanged, the stdio helper). Connecting starts the server if it is off and writes the address and access token. `ClaudeConfigInstaller` became `MCPClientInstaller`, with the pure parts in `MCPClientConfig` and `CodexConfigEditor` (a line editor that keeps the rest of the TOML file byte for byte). ChatGPT no longer needs a tunnel unless it is ChatGPT on the web.
+- **MCP 2026-07-28 (stateless) alongside the handshake revisions.** `MCPProtocolHandler` serves a request by what it carries: modern `_meta` gets the stateless revision (`server/discover`, `resultType`, `ttlMs` and `cacheScope`, server info in `_meta`, `Mcp-Method` and `Mcp-Name` headers checked against the body, `-32020` and `-32022` errors, 404 for an unknown method); `initialize` gets 2025-11-25 or earlier. Both now return server `instructions`.
+- **Embedded catalog: 7 tools to 15.** Added `get_rig`, `get_night`, `get_observation`, `list_sessions`, `list_annotations`, `list_ga_results`, `list_targets`, `get_help_topic` (`MCPToolsDetail.swift`), matching the helper's field names. All read-only.
+- **Fixes in passing:** a tool that rejects its arguments now reports `isError: true`; an unknown tool is `-32602` (was `-32601`); the config folder prompt opens at the real home folder, not the sandbox container; DELETE on `/mcp` answers 405.
+- **Help and docs:** "Connecting Claude or ChatGPT (MCP)" help page, `docs/chatgpt-connector.md` rewritten (desktop needs no tunnel). The help index still has to be rebuilt at release (`RELEASE.md` step 8). `README.md` and `docs/PROJECT_STATE.md` are generated and still describe the old setup until the next regeneration.
+- Tests: `MCPStatelessProtocolTests`, `MCPClientConfigTests`, new cases in `MCPProtocolHandlerTests`; the helper's `CatalogTests` pins the shared 13 names.
+
 Work from one ASIAir user's feedback email, `FEEDBACK.md` FB-002 to FB-008, built 2026-12-12.
 
 - **Statistics follow the zoom.** While the guide chart is zoomed, the stats strip, the inspector's Statistics card and the scatter inset describe the visible range, marked "Visible range". `SessionStatsCalculator.calculate` takes an optional `timeRange`. A range with no usable frames shows no verdict and no figures, where a zero RMS would have been graded as sub-pixel.

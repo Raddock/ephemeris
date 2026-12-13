@@ -2,60 +2,73 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="AppleTitle" content="Connecting Claude (MCP)">
-<meta name="description" content="The opt-in MCP server: what it exposes, one-click installers for Claude Desktop and Claude Code, and privacy.">
-<meta name="keywords" content="MCP, Claude, Claude Desktop, Claude Code, server, tools, privacy, localhost">
+<meta name="AppleTitle" content="Connecting Claude or ChatGPT (MCP)">
+<meta name="description" content="The opt-in MCP server: what it exposes, one-click setup for Claude Code, ChatGPT, and Claude Desktop, and privacy.">
+<meta name="keywords" content="MCP, Claude, Claude Desktop, Claude Code, ChatGPT, Codex, server, tools, privacy, localhost">
 <meta name="robots" content="anchors">
-<title>Connecting Claude (MCP)</title>
+<title>Connecting Claude or ChatGPT (MCP)</title>
 <link rel="stylesheet" href="../shrd/styles.css">
 </head>
 <body>
 <a name="mcp-claude"></a>
 <div class="wrap">
-<p class="crumb"><a href="../Ephemeris Help.html">Help</a> &rsaquo; Connecting Claude (MCP)</p>
-<h1>Connecting Claude (MCP)</h1>
-<p class="lede">Ephemeris can expose your library to Claude over the Model Context Protocol, so you can ask "why did last Tuesday guide worse than usual?" and Claude answers from your actual data.</p>
+<p class="crumb"><a href="../Ephemeris Help.html">Help</a> &rsaquo; Connecting Claude or ChatGPT (MCP)</p>
+<h1>Connecting Claude or ChatGPT (MCP)</h1>
+<p class="lede">Ephemeris can expose your library to an AI assistant over the Model Context Protocol, so you can ask "why did last Tuesday guide worse than usual?" and get an answer from your actual data.</p>
 
 <h2>What this is</h2>
-<p>Claude is an AI assistant made by Anthropic. The Model Context Protocol (MCP) is the standard way for an app on your Mac to hand an assistant something to work from. Turn the connection on and Claude can read your Log Library directly, so instead of describing a night you can ask about it: what went wrong in a session, how a rig has been doing lately, what to try next. Claude also knows guiding in general, so it can explain what it finds.</p>
+<p>Claude (made by Anthropic) and ChatGPT (made by OpenAI) are AI assistants. The Model Context Protocol (MCP) is the standard way for an app on your Mac to hand an assistant something to work from. Turn the connection on and the assistant can read your Log Library directly, so instead of describing a night you can ask about it: what went wrong in a session, how a rig has been doing lately, what to try next. These assistants also know guiding in general, so they can explain what they find.</p>
 
 <h2>What you need</h2>
 <ul>
     <li><strong>Ephemeris</strong>, with at least one night in the Log Library. Nothing here costs extra.</li>
-    <li><strong>The Claude desktop app</strong> (or Claude Code) on the same Mac. Claude inside another product, or in a web browser, can't reach an app on your Mac.</li>
-    <li><strong>A Claude account.</strong> Anthropic decides what each plan includes, and that can change, so check their current plans if you are unsure.</li>
+    <li><strong>An assistant app on the same Mac:</strong> Claude Code, the ChatGPT desktop app (or Codex), or the Claude desktop app. An assistant in a web browser can't reach an app on your Mac.</li>
+    <li><strong>An account with that assistant.</strong> Anthropic and OpenAI decide what each plan includes, and that can change, so check their current plans if you are unsure.</li>
 </ul>
 
-<h2>What Claude can see</h2>
-<p>Seven read-only tools, surfaced from the library:</p>
+<h2>What the assistant can see</h2>
+<p>Fifteen read-only tools, surfaced from the library:</p>
 <table class="spec">
-    <tr><td><code>get_corpus_summary</code></td><td>High-level inventory of the library — a useful first call.</td></tr>
-    <tr><td><code>list_rigs</code></td><td>Rig profiles with their imaging-train values.</td></tr>
-    <tr><td><code>list_nights</code></td><td>Per-night rollups: night RMS, integration, target, sub-quality rating.</td></tr>
-    <tr><td><code>list_observations</code></td><td>Recommender output, including severity and source authority.</td></tr>
+    <tr><td><code>get_corpus_summary</code></td><td>High-level inventory of the library, a useful first call.</td></tr>
+    <tr><td><code>list_rigs</code>, <code>get_rig</code></td><td>Rig profiles with their imaging-train values.</td></tr>
+    <tr><td><code>list_nights</code>, <code>get_night</code></td><td>Per-night rollups: night RMS, integration, target, sub-quality rating.</td></tr>
+    <tr><td><code>list_sessions</code></td><td>Per-session detail: RMS on each axis, drift, and where the mount was pointing.</td></tr>
+    <tr><td><code>list_observations</code>, <code>get_observation</code></td><td>Recommender output, including severity and source authority.</td></tr>
+    <tr><td><code>list_annotations</code></td><td>The equipment changes and notes you recorded.</td></tr>
+    <tr><td><code>list_ga_results</code></td><td>Guiding Assistant runs, with PHD2's own numbers.</td></tr>
+    <tr><td><code>list_targets</code></td><td>Sessions grouped by sky object.</td></tr>
     <tr><td><code>get_aggregate_stats</code></td><td>Median / p75 / p90 RMS across a rig's nights.</td></tr>
-    <tr><td><code>search</code></td><td>Free-text lookup across rigs, nights, and observations.</td></tr>
-    <tr><td><code>fetch</code></td><td>The full record behind a search result.</td></tr>
+    <tr><td><code>get_help_topic</code></td><td>The title and summary of a page in this help book.</td></tr>
+    <tr><td><code>search</code>, <code>fetch</code></td><td>Free-text lookup across rigs, nights, and observations, and the full record behind a result.</td></tr>
 </table>
-<p>Every observation carries its <code>source_authority</code>, so Claude can tell PHD2-canon advice apart from Ephemeris heuristics. All tools are strictly read-only: Claude can browse your library and statistics but never writes to it. To record equipment changes or notes, add annotations in the Log Library window.</p>
+<p>Every observation carries its <code>source_authority</code>, so the assistant can tell advice documented by PHD2 apart from Ephemeris heuristics. All tools are strictly read-only: an assistant can browse your library and statistics but never writes to it. To record equipment changes or notes, add annotations in the Log Library window.</p>
 
 <h2>Opt-in, and it stays that way</h2>
 <p>The server is <strong>off by default</strong> and nothing is exposed until you turn it on. Open <strong>Ephemeris &rsaquo; MCP Server…</strong> and use <strong>Start server</strong> under Advanced. Your choice persists: once started, the server comes up automatically on later launches; once stopped, it stays off across launches until you start it again.</p>
 
 <h2>One-click setup</h2>
-<p>The MCP Server window has a connect tile for each client:</p>
+<p>The MCP Server window has a connect tile for each app:</p>
 <ul>
-    <li><strong>Connect to Claude Desktop</strong> — adds an entry to <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>.</li>
-    <li><strong>Connect to Claude Code</strong> — adds an entry to <code>~/.claude.json</code>.</li>
+    <li><strong>Connect to Claude Code</strong> adds an entry to <code>~/.claude.json</code>.</li>
+    <li><strong>Connect to ChatGPT</strong> adds an entry to <code>~/.codex/config.toml</code>. The ChatGPT desktop app and Codex read the same file, so this one tile covers both.</li>
+    <li><strong>Connect to Claude Desktop</strong> adds an entry to <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>.</li>
 </ul>
-<p>Each tile points the client at a small stdio helper bundled inside Ephemeris.app — no terminal, no JSON editing. You'll see one macOS file-access prompt (click <strong>Grant Access</strong>); that authorizes Ephemeris to update the config file. Existing connectors in the file are preserved, the config is written atomically, and a backup of the previous file is kept next to it (with a <code>.bak</code> extension) in case you ever need to roll back. Restart the Claude client afterwards to see the Ephemeris tools appear.</p>
+<p>No terminal and no file editing. You'll see one macOS file-access prompt per app (click <strong>Grant Access</strong>); that authorizes Ephemeris to update that one config file. Everything else in the file is left as it is, the file is written atomically, and a backup of the previous file is kept next to it (with a <code>.bak</code> extension) in case you ever need to roll back. Restart the assistant app afterwards to see the Ephemeris tools appear.</p>
+
+<h2>One connection, shared</h2>
+<p>Claude Code and ChatGPT both talk to the same small server inside Ephemeris, at a local address on your Mac. Two things follow from that:</p>
+<ul>
+    <li><strong>Ephemeris needs to be open</strong> while you use those assistants. Connecting turns the server on if it was off, and it comes back on its own each time you open Ephemeris.</li>
+    <li><strong>They read the live library.</strong> A night you import shows up in the assistant's next answer.</li>
+</ul>
+<p>Claude Desktop works differently: it launches a small helper bundled inside Ephemeris.app, which reads the library file directly and works with Ephemeris closed.</p>
+<p>The local address is protected by an access token, which the connect tiles write for you. If you regenerate the token under <strong>Advanced</strong>, or switch the requirement off or on, connect Claude Code and ChatGPT again so they pick up the change.</p>
 
 <h2>Manual configuration</h2>
-<p>For other MCP clients, the <strong>Advanced</strong> disclosure shows the helper binary's path (use it as a stdio <code>command</code> entry) and a direct HTTP endpoint for clients that accept localhost URLs.</p>
-<p>The HTTP endpoint requires an access token by default: clients must send it as an <code>Authorization: Bearer …</code> header. The token lives in the same Advanced disclosure (copy or regenerate it there), and the requirement can be toggled off for trusted local setups. The one-click Claude installers use the stdio helper and don't need the token.</p>
+<p>For any other app that accepts a local MCP address, the <strong>Advanced</strong> disclosure shows the server address with a <strong>Copy address</strong> button, and the access token to send as an <code>Authorization: Bearer …</code> header. <strong>Copy Claude Code command</strong> gives you a ready-made terminal command if you would rather not grant file access. Advanced also shows the helper binary's path, for apps that launch a command instead.</p>
 
 <h2>Privacy</h2>
-<div class="note"><strong>Note:</strong> The server listens on the loopback interface (<code>127.0.0.1</code>) only — nothing leaves your Mac, there is no outbound network traffic, and no telemetry. Every tool is read-only; the connector cannot change your library.</div>
+<div class="note"><strong>Note:</strong> The server listens on the loopback interface (<code>127.0.0.1</code>) only — nothing leaves your Mac, there is no outbound network traffic, and no telemetry. Every tool is read-only; the connection cannot change your library. What you ask an assistant, and the library data it reads to answer, are handled by that assistant under its maker's terms.</div>
 
 <hr>
 <p><strong>Related:</strong> <a href="log-library.html">The Log Library</a> · <a href="asking-for-help-well.html">When to ask for help and how</a> · <a href="app-shortcuts.html">Shortcuts and automation</a></p>

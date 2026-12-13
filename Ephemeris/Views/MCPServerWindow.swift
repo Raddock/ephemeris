@@ -2,22 +2,24 @@ import SwiftUI
 import AppKit
 
 /// In-app surface for the embedded MCP server + one-click installers for Claude
-/// Desktop and Claude Code.
+/// Code, ChatGPT (the desktop app, which shares its config with Codex), and
+/// Claude Desktop.
 ///
-/// Per design §5.4 + the user-feedback: setup must be one button. Two big tiles
-/// invoke `ClaudeConfigInstaller` which uses the bundled helper binary + a
-/// user-mediated NSOpenPanel to write each client's config file.
+/// Per design §5.4 + the user-feedback: setup must be one button. Each tile
+/// invokes `MCPClientInstaller`, which writes the client's config file through a
+/// user-mediated NSOpenPanel. Claude Code and ChatGPT are pointed at the embedded
+/// server's local address; Claude Desktop launches the bundled helper.
 struct MCPServerWindow: View {
     // Optional: if EphemerisLibrary failed to open, no server was created and the
     // environment carries no MCPEmbeddedServer. A non-optional @Environment would
     // hard-crash here when macOS restores this window scene.
     @Environment(MCPEmbeddedServer.self) private var server: MCPEmbeddedServer?
-    @State private var installInProgress: ClaudeConfigInstaller.Target?
-    @State private var installResult: ClaudeConfigInstaller.InstallResult?
+    @State private var installInProgress: MCPClientInstaller.Target?
+    @State private var installResult: MCPClientInstaller.InstallResult?
     @State private var installError: String?
 
     private var bundledBinary: URL? {
-        ClaudeConfigInstaller.bundledHelperBinary()
+        MCPClientInstaller.bundledHelperBinary()
     }
 
     var body: some View {
@@ -77,10 +79,10 @@ struct MCPServerWindow: View {
                     .font(.title2)
                     .foregroundStyle(.blue)
                     .accessibilityHidden(true)
-                Text("Connect to Claude")
+                Text("Connect an assistant")
                     .font(.title2.weight(.semibold))
             }
-            Text("Ephemeris ships a small helper that lets Claude read your library directly. Choose your Claude client below — we'll handle the configuration in one click.")
+            Text("Let Claude or ChatGPT read your library directly, so you can ask about a night instead of describing it. Choose an app below and Ephemeris handles the configuration in one click.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -134,28 +136,28 @@ struct MCPServerWindow: View {
     private var connectSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                connectTile(target: .claudeDesktop,
-                            icon: "macwindow",
-                            iconTint: .orange,
-                            subtitle: "Adds an entry to ~/Library/Application Support/Claude/claude_desktop_config.json")
-                connectTile(target: .claudeCode,
-                            icon: "terminal",
-                            iconTint: .green,
-                            subtitle: "Adds an entry to ~/.claude.json")
+                connectTile(target: .claudeCode, icon: "terminal", iconTint: .green)
+                connectTile(target: .chatGPT, icon: "bubble.left.and.bubble.right", iconTint: .teal)
             }
+            connectTile(target: .claudeDesktop, icon: "macwindow", iconTint: .orange)
             if bundledBinary == nil {
-                Text("⚠ Helper binary not found inside the app bundle. Rebuild from Xcode to bundle it. (Dev fallback: build `tools/ephemeris-mcp/` with `swift build -c release` and the installer will find it.)")
+                Text("The helper that Claude Desktop launches was not found inside the app bundle, so that tile is unavailable. Claude Code and ChatGPT do not need it. (Dev fallback: build `tools/ephemeris-mcp/` with `swift build -c release`.)")
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
             }
-            Text("You'll see one macOS file-access prompt — that grants Ephemeris permission to update the client's config. Any existing connectors stay intact.")
+            Text("Claude Code and ChatGPT share one connection: both talk to the server in this window, so Ephemeris needs to be open while you use them, and connecting starts the server if it is off. The ChatGPT tile also covers Codex, which reads the same file. Claude Desktop launches a small helper instead and works with Ephemeris closed.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("You'll see one macOS file-access prompt per app. That grants Ephemeris permission to add its entry to the app's config file; everything else in the file stays as it is, and a backup is kept beside it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-            Text("The connector is read-only: Claude can browse your library and stats but never writes to it. Add annotations in the Log Library window.")
+            Text("Every connection is read-only: an assistant can browse your library and statistics but never writes to it. Add annotations in the Log Library window.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -163,10 +165,9 @@ struct MCPServerWindow: View {
         }
     }
 
-    private func connectTile(target: ClaudeConfigInstaller.Target,
+    private func connectTile(target: MCPClientInstaller.Target,
                              icon: String,
-                             iconTint: Color,
-                             subtitle: String) -> some View {
+                             iconTint: Color) -> some View {
         Button {
             startInstall(target)
         } label: {
@@ -188,7 +189,7 @@ struct MCPServerWindow: View {
                             .accessibilityHidden(true)
                     }
                 }
-                Text(subtitle)
+                Text("Adds an entry to \(target.configDisplayPath)")
                     .font(.caption2.monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -209,17 +210,25 @@ struct MCPServerWindow: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(installInProgress != nil || bundledBinary == nil)
+        .disabled(installInProgress != nil
+                  || server == nil
+                  || (!target.usesSharedEndpoint && bundledBinary == nil))
     }
 
-    private func startInstall(_ target: ClaudeConfigInstaller.Target) {
+    private func startInstall(_ target: MCPClientInstaller.Target) {
         installInProgress = target
         Task { @MainActor in
             do {
-                let result = try await ClaudeConfigInstaller.install(target)
+                // The shared-endpoint clients need the real port and token, so
+                // bring the server up first. Claude Desktop needs neither.
+                var endpoint: MCPClientInstaller.Endpoint?
+                if target.usesSharedEndpoint, let server, let url = await server.ensureRunning() {
+                    endpoint = MCPClientInstaller.Endpoint(url: url, token: server.requiredAccessToken)
+                }
+                let result = try await MCPClientInstaller.install(target, endpoint: endpoint)
                 installResult = result
-            } catch let err as ClaudeConfigInstaller.InstallError {
-                if case .userCancelled = err {} else if case .noFolderSelected = err {} else {
+            } catch let err as MCPClientInstaller.InstallError {
+                if case .userCancelled = err {} else {
                     installError = err.errorDescription ?? "Install failed."
                 }
             } catch {
@@ -234,17 +243,21 @@ struct MCPServerWindow: View {
     private var toolsSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             sectionTitle("Available tools")
-            Text("Seven read-only tools. Every observation carries a `source_authority` so Claude can distinguish PHD2-canon advice from heuristics.")
+            Text("\(MCPTools.all.count) read-only tools. Every observation carries a `source_authority`, so an assistant can tell advice documented by PHD2 apart from heuristics.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 3) {
-                toolRow("get_corpus_summary", "High-level inventory — useful first call")
-                toolRow("list_rigs", "Rig profiles with imaging-train values")
-                toolRow("list_nights", "Per-night rollups (RMS, integration, target, sub-quality)")
-                toolRow("list_observations", "Recommender output with severity + source authority")
+                toolRow("get_corpus_summary", "High-level inventory, a useful first call")
+                toolRow("list_rigs, get_rig", "Rig profiles with imaging-train values")
+                toolRow("list_nights, get_night", "Per-night rollups (RMS, integration, target, sub-quality)")
+                toolRow("list_sessions", "Per-session detail with pointing context")
+                toolRow("list_observations, get_observation", "Recommender output with severity and source authority")
+                toolRow("list_annotations", "Equipment changes and notes you recorded")
+                toolRow("list_ga_results", "Guiding Assistant runs, PHD2's own numbers")
+                toolRow("list_targets", "Sessions grouped by sky object")
                 toolRow("get_aggregate_stats", "Median / p75 / p90 RMS across a rig's nights")
-                toolRow("search", "Free-text retrieval (ChatGPT deep-research contract)")
-                toolRow("fetch", "Full record for a search result id")
+                toolRow("get_help_topic", "Title and summary of a help topic")
+                toolRow("search, fetch", "Free-text lookup and the full record behind a result")
             }
             .font(.caption)
         }
@@ -257,15 +270,26 @@ struct MCPServerWindow: View {
         return DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Privacy: localhost (127.0.0.1) only. No outbound network. No telemetry.")
-                Text("Helper binary: \(bundledBinary?.path ?? "(not located)")")
-                    .font(.caption2.monospaced())
-                    .foregroundStyle(.tertiary)
                 if let url = server.connectionURL {
-                    Text("Direct HTTP endpoint (for clients that accept localhost URLs): \(url.absoluteString)")
+                    Text("Server address (for any app that accepts a local MCP address): \(url.absoluteString)")
                         .font(.caption2.monospaced())
                         .foregroundStyle(.tertiary)
                         .textSelection(.enabled)
+                    HStack(spacing: 8) {
+                        Button("Copy address") {
+                            copyToPasteboard(url.absoluteString)
+                        }
+                        Button("Copy Claude Code command") {
+                            copyToPasteboard(MCPClientConfig.claudeCodeCommand(
+                                for: MCPClientInstaller.Endpoint(url: url, token: server.requiredAccessToken)))
+                        }
+                        .help("A terminal command that adds this server to Claude Code, for when you would rather not grant file access")
+                    }
+                    .controlSize(.small)
                 }
+                Text("Helper binary (Claude Desktop): \(bundledBinary?.path ?? "(not located)")")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.tertiary)
 
                 Toggle("Require access token on HTTP requests", isOn: $server.requireAuth)
                     .font(.caption)
@@ -276,8 +300,7 @@ struct MCPServerWindow: View {
                             .font(.caption2.monospaced())
                             .foregroundStyle(.tertiary)
                         Button("Copy token") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(server.accessToken, forType: .string)
+                            copyToPasteboard(server.accessToken)
                         }
                         .controlSize(.small)
                         Button("Regenerate") {
@@ -285,7 +308,7 @@ struct MCPServerWindow: View {
                         }
                         .controlSize(.small)
                     }
-                    Text("HTTP clients must send it as `Authorization: Bearer <token>`. Required for exposing the server through a tunnel (e.g. as a ChatGPT connector) — see docs/chatgpt-connector.md.")
+                    Text("Apps send it as `Authorization: Bearer <token>`; the connect tiles above write it for you. After you regenerate the token or change this setting, connect Claude Code and ChatGPT again so they pick up the change. Keep the token on if you ever publish the server through a tunnel (see docs/chatgpt-connector.md).")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -318,6 +341,11 @@ struct MCPServerWindow: View {
 
     // MARK: - Helpers
 
+    private func copyToPasteboard(_ string: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(string, forType: .string)
+    }
+
     private func sectionTitle(_ s: String) -> some View {
         Text(s.uppercased())
             .font(.caption.weight(.semibold))
@@ -329,7 +357,7 @@ struct MCPServerWindow: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(name)
                 .font(.caption.monospaced())
-                .frame(width: 170, alignment: .leading)
+                .frame(width: 230, alignment: .leading)
             Text(description)
                 .foregroundStyle(.secondary)
         }
@@ -339,7 +367,7 @@ struct MCPServerWindow: View {
 /// Success sheet shown after a successful install. Tells the user to restart
 /// the target Claude client and explains what tools they'll see.
 private struct InstallSuccessSheet: View {
-    let result: ClaudeConfigInstaller.InstallResult
+    let result: MCPClientInstaller.InstallResult
     let onDismiss: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -355,14 +383,17 @@ private struct InstallSuccessSheet: View {
                          ? "Connected to \(result.target.displayName)"
                          : "Updated \(result.target.displayName) connector")
                         .font(.headline)
-                    Text("Restart \(result.target.displayName) to see the Ephemeris tools appear.")
+                    Text(result.target.usesSharedEndpoint
+                         ? "Restart \(result.target.displayName) to see the Ephemeris tools appear. Keep Ephemeris open while you use them."
+                         : "Restart \(result.target.displayName) to see the Ephemeris tools appear.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
             VStack(alignment: .leading, spacing: 4) {
                 row("Config file", value: result.configFileURL.path)
-                row("Helper binary", value: result.binaryPath)
+                row(result.target.usesSharedEndpoint ? "Server address" : "Helper binary",
+                    value: result.connection)
             }
             .font(.caption.monospaced())
             HStack {

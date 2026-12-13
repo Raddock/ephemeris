@@ -4,12 +4,12 @@ import SwiftData
 /// In-app MCP tool registry. Each tool reads from the live `ModelContainer` so writes
 /// from the app are immediately visible without inter-process synchronization.
 ///
-/// This is a deliberately smaller catalog than the stdio helper
-/// (`tools/ephemeris-mcp/Sources/EphemerisMCP/Tools.swift`): the embedded HTTP server
-/// exposes the five read-only summary tools, while the stdio helper carries the full
-/// per-entity surface. Tools shared between the two emit identical JSON field names so
-/// a client sees the same shape on either transport. Uses SwiftData FetchDescriptors
-/// instead of raw SQLite. Throughline #4 invariant (preserve `source_authority` across
+/// The catalog matches the stdio helper
+/// (`tools/ephemeris-mcp/Sources/EphemerisMCP/Tools.swift`) tool for tool, plus
+/// `search` and `fetch`, so a client sees the same surface whether it connects over
+/// the shared local HTTP endpoint or through the helper. Shared tools emit identical
+/// JSON field names. The per-entity tools live in `MCPToolsDetail.swift`. Uses
+/// SwiftData FetchDescriptors instead of raw SQLite. Throughline #4 invariant (preserve `source_authority` across
 /// the protocol boundary) is enforced here.
 @MainActor
 struct MCPTool: Sendable {
@@ -21,12 +21,22 @@ struct MCPTool: Sendable {
 
 @MainActor
 enum MCPTools {
+    /// Registry order is the order clients see, and it stays fixed so they can
+    /// cache the list.
     static let all: [MCPTool] = [
-        listRigs,
-        listNights,
-        listObservations,
-        getAggregateStats,
         getCorpusSummary,
+        listRigs,
+        getRig,
+        listNights,
+        getNight,
+        listSessions,
+        listObservations,
+        getObservation,
+        listAnnotations,
+        listGAResults,
+        listTargets,
+        getAggregateStats,
+        getHelpTopic,
         search,
         fetch,
     ]
@@ -45,31 +55,7 @@ enum MCPTools {
             let rigs = (try? context.fetch(FetchDescriptor<RigProfileEntity>(
                 sortBy: [SortDescriptor(\.currentName)]
             ))) ?? []
-            return .array(rigs.map { r in
-                let scale = ImagingScale.compute(
-                    focalLengthMm: r.imagingFocalLengthMm,
-                    pixelSizeMicrons: r.imagingPixelSizeMicrons,
-                    binning: r.imagingBinning,
-                    reducerFactor: r.reducerFactor
-                )
-                let mountClass = MountClass(rawValue: r.mountClassRaw) ?? .standardGearMount
-                let configured = scale > 0
-                return .object([
-                    "id": .string(r.id.uuidString),
-                    "name": .string(r.currentName),
-                    "mount_class": .string(r.mountClassRaw),
-                    "mount_class_display": .string(mountClass.displayName),
-                    "has_high_precision_encoders": .bool(r.hasHighPrecisionEncoders),
-                    "imaging_focal_length_mm": .number(r.imagingFocalLengthMm),
-                    "imaging_pixel_size_microns": .number(r.imagingPixelSizeMicrons),
-                    "imaging_binning": .integer(r.imagingBinning),
-                    "reducer_factor": r.reducerFactor.map { .number($0) } ?? .null,
-                    "imaging_configured": .bool(configured),
-                    "imaging_pixel_scale_arcsec_per_px": .number(scale),
-                    "mount_model": r.mountModel.map { .string($0) } ?? .null,
-                    "notes": r.notes.map { .string($0) } ?? .null,
-                ])
-            })
+            return .array(rigs.map { rigObject($0) })
         }
     )
 
@@ -114,25 +100,7 @@ enum MCPTools {
             let nights = (try? context.fetch(descriptor)) ?? []
 
             let iso = ISO8601DateFormatter()
-            return .array(nights.map { n in
-                .object([
-                    "id": .string(n.id.uuidString),
-                    "rig_id": .string(n.rigProfile?.id.uuidString ?? ""),
-                    "night_date": .string(iso.string(from: n.nightDate)),
-                    "sessions_count": .integer(n.sessionsCount),
-                    "total_integration_minutes": .number(n.totalIntegrationMinutes),
-                    "night_rms_arcsec": .number(n.medianRMSArcsec),
-                    "best_session_rms_arcsec": .number(n.bestSessionRMSArcsec),
-                    "worst_session_rms_arcsec": .number(n.worstSessionRMSArcsec),
-                    "source_file_path": .string(n.sourceFilePath),
-                    "catalog_identifier": n.catalogIdentifier.map { .string($0) } ?? .null,
-                    "catalog_common_name": n.catalogCommonName.map { .string($0) } ?? .null,
-                    "median_ra_hours": n.medianRAHours.map { .number($0) } ?? .null,
-                    "median_dec_degrees": n.medianDecDegrees.map { .number($0) } ?? .null,
-                    "galactic_latitude_deg": n.galacticLatitudeDeg.map { .number($0) } ?? .null,
-                    "sub_quality": n.subQualityRaw.map { .string($0) } ?? .null,
-                ])
-            })
+            return .array(nights.map { nightObject($0, iso: iso) })
         }
     )
 
@@ -174,21 +142,7 @@ enum MCPTools {
             let observations = (try? context.fetch(descriptor)) ?? []
 
             let iso = ISO8601DateFormatter()
-            return .array(observations.map { o in
-                .object([
-                    "id": .string(o.id.uuidString),
-                    "night_id": o.nightRecord.map { .string($0.id.uuidString) } ?? .null,
-                    "title": .string(o.title),
-                    "summary": .string(o.summary),
-                    "suggested_response": .string(o.suggestedResponse),
-                    "session_started_at": o.sessionStartedAt.map { .string(iso.string(from: $0)) } ?? .null,
-                    "category": .string(categoryName(o.categoryRaw)),
-                    "severity": .string(severityName(o.severityRaw)),
-                    "source_authority": .string(o.sourceAuthorityRaw),
-                    "confidence": .string(o.confidenceRaw),
-                    "generated_at": .string(iso.string(from: o.generatedAt)),
-                ])
-            })
+            return .array(observations.map { observationObject($0, iso: iso) })
         }
     )
 
@@ -452,7 +406,7 @@ enum MCPTools {
 
     // MARK: - Helpers
 
-    private static func categoryName(_ raw: Int) -> String {
+    static func categoryName(_ raw: Int) -> String {
         switch raw {
         case 0: return "subQuality"
         case 1: return "opticalTrain"
@@ -464,7 +418,7 @@ enum MCPTools {
         }
     }
 
-    private static func severityName(_ raw: Int) -> String {
+    static func severityName(_ raw: Int) -> String {
         switch raw {
         case 5: return "alert"
         case 4: return "pattern"
