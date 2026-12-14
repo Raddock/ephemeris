@@ -20,6 +20,16 @@
     --dec: #4ea3ff;
     --mass: #ffd60a;
     --snr: #30d158;
+    /* Illustrations (figure.fig). RA and Dec are the system red and blue the
+       chart itself uses; each mode's pair was checked for contrast against
+       the figure surface and for color-vision separation. */
+    --fig-surface: #f5f5f7;
+    --fig-ra: #ff3b30;
+    --fig-dec: #007aff;
+    --fig-good: #248a3d;
+    --fig-warn: #b86e00;
+    --fig-bad: #d93025;
+    --fig-event: #8944ab;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -38,6 +48,13 @@
         --warn-bg: rgba(255,159,10,0.14);
         --note-bg: rgba(48,209,88,0.10);
         --kbd-bg: #2c2c2e;
+        --fig-surface: #262628;
+        --fig-ra: #ff453a;
+        --fig-dec: #0a84ff;
+        --fig-good: #30d158;
+        --fig-warn: #ffb224;
+        --fig-bad: #ff6b5e;
+        --fig-event: #bf5af2;
         --kbd-border: rgba(255,255,255,0.18);
         --shadow: 0 1px 0 rgba(255,255,255,0.05), 0 8px 24px rgba(0,0,0,0.35);
     }
@@ -324,3 +341,54 @@ table.shortcuts tr:last-child td, table.spec tr:last-child td {
 .pill.snr .dot { background: var(--snr); }
 .pill.best .dot { background: #30d158; }
 .pill.worst .dot { background: #ff9500; }
+
+/* ---------- Illustrations ---------- */
+figure.fig {
+    margin: 18px 0 22px;
+    padding: 14px 14px 10px;
+    background: var(--fig-surface);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+}
+figure.fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+figure.fig figcaption { margin-top: 10px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+figure.fig .fig-note { white-space: nowrap; opacity: 0.85; }
+figure.fig text { font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; font-size: 11px; fill: var(--muted); }
+figure.fig text.lbl { fill: var(--fg); font-weight: 600; }
+figure.fig text.big { fill: var(--fg); font-size: 22px; font-weight: 600; }
+figure.fig .plot { fill: none; }
+figure.fig .grid { stroke: var(--rule); stroke-width: 1; }
+figure.fig .zero { stroke: var(--rule-strong); stroke-width: 1; }
+figure.fig .tick { stroke: var(--rule-strong); stroke-width: 1; }
+figure.fig .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+figure.fig .ln.thin { stroke-width: 1.5; }
+figure.fig .ra { stroke: var(--fig-ra); }
+figure.fig .dec { stroke: var(--fig-dec); }
+figure.fig .good { stroke: var(--fig-good); }
+figure.fig .ra-fill { fill: var(--fig-ra); }
+figure.fig .dec-fill { fill: var(--fig-dec); }
+figure.fig .good-fill { fill: var(--fig-good); }
+figure.fig .warn-fill { fill: var(--fig-warn); }
+figure.fig .bad-fill { fill: var(--fig-bad); }
+figure.fig .ring { stroke: var(--fig-surface); stroke-width: 2; }
+figure.fig .bar { opacity: 0.75; }
+figure.fig .band { fill: var(--muted); opacity: 0.13; }
+figure.fig .band-fail { fill: var(--fig-warn); opacity: 0.18; }
+figure.fig .hatch { fill: var(--muted); opacity: 0.12; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 3; }
+figure.fig .event { stroke: var(--fig-event); stroke-width: 1.5; stroke-dasharray: 4 3; }
+figure.fig .rule { stroke: var(--muted); stroke-width: 1; }
+figure.fig .card { fill: var(--bg); stroke: var(--rule-strong); stroke-width: 1; }
+figure.fig .pill { fill: var(--tip-bg); stroke: var(--accent); stroke-width: 1; }
+figure.fig .sel { fill: var(--accent); opacity: 0.14; }
+figure.fig .funnel { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.7; }
+figure.fig .track { fill: var(--rule-strong); }
+figure.fig .thumb { fill: var(--accent); }
+figure.fig .bracket { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+figure.fig .scale-line { stroke: var(--fig-warn); stroke-width: 1.4; stroke-dasharray: 6 4; }
+figure.fig .note-line { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 3; }
+figure.fig .trend { fill: none; stroke: var(--muted-2); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.6; }
+figure.fig .fit { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 6 4; }
+figure.fig .node { fill: var(--bg); stroke: var(--rule-strong); stroke-width: 1; }
+figure.fig .node.strong { stroke: var(--accent); stroke-width: 1.5; }
+figure.fig .arrow { stroke: var(--muted); stroke-width: 1.4; }
+figure.fig .ahead { fill: var(--muted); }
