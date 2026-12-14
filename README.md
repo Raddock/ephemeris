@@ -1,4 +1,4 @@
-<!-- Generated from commit ac7611b at version 2.1 / build 6, 2026-12-13. -->
+<!-- Generated from commit ea9c8ac at version 2.1 / build 6, 2026-12-13. -->
 # Ephemeris
 
 A Mac-native analyzer for PHD2 guide logs — single-night review and a multi-night library with plain-language recommendations.
@@ -24,7 +24,7 @@ Ephemeris is a Universal macOS app for astrophotographers who use [PHD2](https:/
 - **Rig profiles** — your imaging train (focal length, pixel size, binning, reducer) anchors verdicts to *your* sky-sampling: sub-pixel / at-resolution / over-resolution.
 - **Annotations & sub-quality ratings** — record equipment changes and rate each night's stars (round / elongated / trailed); a rating that contradicts the guide RMS triggers a differential-flexure suspicion.
 - **Forum export** — one click builds a Markdown/BBCode help-request post with your rig, recent nights, and observations.
-- **Claude integration (MCP)** — an opt-in, loopback-only, read-only MCP server (plus a bundled stdio helper with one-click Claude Desktop / Claude Code setup) lets an AI assistant analyze your library conversationally.
+- **Claude and Codex integration (MCP)** — an opt-in, loopback-only, read-only MCP server lets an AI assistant analyze your library conversationally. One-click setup for Claude Code, Codex, and Claude Desktop: Claude Code and Codex share one local connection to the app, and a bundled stdio helper serves Claude Desktop.
 - **Shortcuts** — "Open most recent log" and "Show recent trends" from Shortcuts, Spotlight, or Siri.
 
 ### Single-log analysis (since 1.0)
