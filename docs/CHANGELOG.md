@@ -11,7 +11,7 @@
 - **Embedded catalog: 7 tools to 15.** Added `get_rig`, `get_night`, `get_observation`, `list_sessions`, `list_annotations`, `list_ga_results`, `list_targets`, `get_help_topic` (`MCPToolsDetail.swift`), matching the helper's field names. All read-only.
 - **Fixes in passing:** a tool that rejects its arguments now reports `isError: true`; an unknown tool is `-32602` (was `-32601`); the config folder prompt opens at the real home folder, not the sandbox container; DELETE on `/mcp` answers 405.
 - **Help and docs:** "Connecting Claude or ChatGPT (MCP)" help page, `docs/chatgpt-connector.md` rewritten (desktop needs no tunnel). The help index still has to be rebuilt at release (`RELEASE.md` step 8). `README.md` and `docs/PROJECT_STATE.md` are generated and still describe the old setup until the next regeneration.
-- Tests: `MCPStatelessProtocolTests`, `MCPClientConfigTests`, new cases in `MCPProtocolHandlerTests`; the helper's `CatalogTests` pins the shared 13 names.
+- Tests: `MCPStatelessProtocolTests`, `MCPClientConfigTests`, new cases in `MCPProtocolHandlerTests`; the helper's `CatalogTests` pins the shared 13 names. Codex review, one round, seven findings: six accepted (CRLF config files, table headers inside multi-line strings, dotted `http_headers` keys, similarly named servers refused by mistake, batches skipping the version check, non-string UUID filters widening a query), one rejected (quoted table names were already matched). The fixes were not reviewed again. Record: `docs/decisions/2026-12-13-shared-local-mcp-endpoint.md`.
 
 Work from one ASIAir user's feedback email, `FEEDBACK.md` FB-002 to FB-008, built 2026-12-12.
 

@@ -95,7 +95,19 @@ struct MCPProtocolHandler {
         }
 
         if let batch = raw as? [Any] {
-            return respondToBatch(batch, headers: headers)
+            // Batches belong to the handshake era. The stateless revision takes
+            // one message per POST, and a version this server does not speak is
+            // rejected here exactly as it is for a single message.
+            if let version = headers?.protocolVersion?.trimmingCharacters(in: .whitespaces) {
+                guard Self.supportedProtocolVersions.contains(version) else {
+                    return reply(400, MCPJSONRPCResponse(id: .null,
+                                                         error: .unsupportedProtocolVersion(requested: version)))
+                }
+                guard !Self.modernProtocolVersions.contains(version) else {
+                    return reply(400, MCPJSONRPCResponse(id: .null, error: .invalidRequest))
+                }
+            }
+            return respondToBatch(batch)
         }
 
         guard let request = try? JSONDecoder().decode(MCPJSONRPCRequest.self, from: requestData),
@@ -245,7 +257,7 @@ struct MCPProtocolHandler {
     // MARK: - Legacy era (handshake, 2025-11-25 and earlier)
 
     /// JSON-RPC batches existed only in the 2025-03-26 revision.
-    private func respondToBatch(_ batch: [Any], headers: MCPRequestHeaders?) -> MCPHTTPReply {
+    private func respondToBatch(_ batch: [Any]) -> MCPHTTPReply {
         guard !batch.isEmpty else {
             return reply(400, MCPJSONRPCResponse(id: .null, error: .invalidRequest))
         }
@@ -253,7 +265,9 @@ struct MCPProtocolHandler {
         for element in batch {
             guard let elementData = try? JSONSerialization.data(withJSONObject: element),
                   let request = try? JSONDecoder().decode(MCPJSONRPCRequest.self, from: elementData),
-                  request.jsonrpc == "2.0"
+                  request.jsonrpc == "2.0",
+                  // A stateless-era message has no place in a batch.
+                  request.params?.dictValue?["_meta"]?.dictValue?[Self.metaProtocolVersion] == nil
             else {
                 responses.append(MCPJSONRPCResponse(id: .null, error: .invalidRequest))
                 continue

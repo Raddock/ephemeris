@@ -79,10 +79,24 @@ implementation.
 - The stdio helper was not moved to the stateless revision. Claude Desktop
   still opens with `initialize`.
 
-**Verified.** 297 unit tests pass, including new suites for the stateless
+**Verified.** The unit tests pass, including new suites for the stateless
 protocol, the tools, and the config writers. A debug build was launched and the
 live endpoint exercised with curl: token gate, `server/discover`, stateless
 `tools/list` and `tools/call`, header mismatch (400, `-32020`), the legacy
 handshake, the new tools against the real library, and 405 on GET and DELETE.
 Not yet verified: a real Claude Code or ChatGPT session against the endpoint
 (that needs the owner's config files).
+
+**Codex review.** One round, seven findings. Six accepted and fixed, each with
+a test: the Codex file editor now keeps CRLF line endings and finds the
+existing table in such a file; it skips table headers that sit inside
+multi-line strings; it replaces dotted `http_headers.Authorization` keys rather
+than leaving them to collide with the inline table it writes; it no longer
+refuses a file because of a server whose name merely starts with `ephemeris`;
+JSON-RPC batches are checked against the protocol version header and are
+legacy only; a UUID filter that is not a string is an argument error instead of
+being ignored (which had widened the query). One rejected as stated: quoted
+table names (`[mcp_servers."ephemeris"]`) were already matched, and a test now
+pins that. Within the sixth, JSON null is still read as "no filter". The live
+curl check above was made before these fixes; the unit tests were rerun after
+them. The fixes were not reviewed again.

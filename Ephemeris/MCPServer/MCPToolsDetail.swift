@@ -22,8 +22,11 @@ extension MCPTools {
     }
 
     static func uuidArgument(_ args: [String: MCPJSONValue], _ key: String) -> UUIDArgument {
-        guard let raw = args[key]?.stringValue else { return .absent }
-        guard let uuid = UUID(uuidString: raw) else { return .invalid }
+        // A missing key or an explicit null means "no filter". Anything else that
+        // is not a UUID string (a number, an object) is a mistake to report.
+        guard let value = args[key] else { return .absent }
+        if case .null = value { return .absent }
+        guard let raw = value.stringValue, let uuid = UUID(uuidString: raw) else { return .invalid }
         return .value(uuid)
     }
 

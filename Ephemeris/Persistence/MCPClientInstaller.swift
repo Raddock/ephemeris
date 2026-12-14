@@ -355,13 +355,31 @@ nonisolated enum CodexConfigEditor {
             ours.append("http_headers = { Authorization = \(quoted("Bearer \(token)")) }")
         }
 
+        // Keep the file's own line endings: a config saved with CRLF stays CRLF.
+        let lineEnding = text.contains("\r\n") ? "\r\n" : "\n"
+        ours = ours.map { lineEnding == "\r\n" ? $0 + "\r" : $0 }
+
         var output: [String] = []
         var currentTable = ""          // "" is the root table
         var foundTable = false
         var skippingValueDepth = 0     // > 0 while inside a dropped multi-line value
+        var openString: String?        // the delimiter of a multi-line string we are inside
+        var droppingString = false     // that string belongs to a key being replaced
 
         for line in text.components(separatedBy: "\n") {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            // Text inside a multi-line string is content, not configuration: a
+            // prompt that quotes a "[mcp_servers.ephemeris]" example must not be
+            // read as the table itself.
+            if let delimiter = openString {
+                if trimmed.components(separatedBy: delimiter).count % 2 == 0 {
+                    openString = nil
+                }
+                if !droppingString { output.append(line) }
+                if openString == nil { droppingString = false }
+                continue
+            }
 
             if skippingValueDepth > 0 {
                 skippingValueDepth += bracketBalance(trimmed)
@@ -393,27 +411,51 @@ nonisolated enum CodexConfigEditor {
             if let key = assignedKey(trimmed) {
                 // An ephemeris server written as a dotted key or inline table
                 // would collide with the table this editor writes.
-                let collides = (currentTable == "" && (key == "mcp_servers" || key.hasPrefix("\(tableName)")))
+                let collides = (currentTable == ""
+                                && (key == "mcp_servers" || key == tableName || key.hasPrefix("\(tableName).")))
                     || (currentTable == "mcp_servers"
                         && (key == MCPClientInstaller.serverEntryKey
                             || key.hasPrefix("\(MCPClientInstaller.serverEntryKey).")))
                 if collides {
                     throw MCPClientInstaller.InstallError.configLayoutUnsupported
                 }
-                if currentTable == tableName, managedKeys.contains(key) {
-                    skippingValueDepth = max(0, bracketBalance(valuePart(trimmed)))
+                // `http_headers.Authorization = …` is the dotted spelling of a
+                // key this editor writes as an inline table; both cannot coexist.
+                let managed = currentTable == tableName
+                    && managedKeys.contains { key == $0 || key.hasPrefix("\($0).") }
+                let value = valuePart(trimmed)
+                if let delimiter = unclosedMultilineDelimiter(in: value) {
+                    openString = delimiter
+                    droppingString = managed
+                    if !managed { output.append(line) }
+                    continue
+                }
+                if managed {
+                    skippingValueDepth = max(0, bracketBalance(value))
                     continue
                 }
             }
             output.append(line)
         }
+        // A file that ends inside a multi-line string or value is malformed, and
+        // whatever was dropped on the way cannot be trusted.
+        guard openString == nil, skippingValueDepth == 0 else {
+            throw MCPClientInstaller.InstallError.configLayoutUnsupported
+        }
 
         if !foundTable {
-            while let last = output.last, last.trimmingCharacters(in: .whitespaces).isEmpty {
+            while let last = output.last, last.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 output.removeLast()
             }
-            if !output.isEmpty { output.append("") }
-            output.append("[\(tableName)]")
+            let carriage = lineEnding == "\r\n" ? "\r" : ""
+            if !output.isEmpty {
+                // The last kept line lost its line ending to the split.
+                if carriage == "\r", let last = output.last, !last.hasSuffix("\r") {
+                    output[output.count - 1] = last + "\r"
+                }
+                output.append(carriage)
+            }
+            output.append("[\(tableName)]" + carriage)
             output.append(contentsOf: ours)
             output.append("")
         }
@@ -443,6 +485,15 @@ nonisolated enum CodexConfigEditor {
             .replacingOccurrences(of: "\"", with: "")
             .replacingOccurrences(of: "'", with: "")
             .replacingOccurrences(of: " ", with: "")
+    }
+
+    /// The `"""` or `'''` that opens a multi-line string on this line and is not
+    /// closed on it, or nil.
+    private static func unclosedMultilineDelimiter(in value: String) -> String? {
+        for delimiter in ["\"\"\"", "'''"] where value.contains(delimiter) {
+            if value.components(separatedBy: delimiter).count % 2 == 0 { return delimiter }
+        }
+        return nil
     }
 
     private static func valuePart(_ trimmed: String) -> String {

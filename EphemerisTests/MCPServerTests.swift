@@ -351,6 +351,8 @@ struct MCPProtocolHandlerTests {
         for (tool, arguments) in [("search", "{}"),
                                   ("get_rig", #"{"rig_id":"nope"}"#),
                                   ("list_sessions", #"{"night_id":"nope"}"#),
+                                  ("list_sessions", #"{"night_id":42}"#),
+                                  ("list_targets", #"{"rig_id":{"a":1}}"#),
                                   ("list_ga_results", #"{"rig_id":"nope"}"#),
                                   ("get_help_topic", #"{"topic_id":"no-such-topic"}"#)] {
             let response = try #require(try call(
@@ -521,6 +523,19 @@ struct MCPStatelessProtocolTests {
         #expect((response["error"] as? [String: Any])?["code"] as? Int == -32601)
     }
 
+    /// A batch cannot be used to slip past the version and header checks.
+    @Test func batchesAreLegacyOnly() throws {
+        let handler = try makeHandler()
+        let batch = #"[{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_rigs","arguments":{}}}]"#
+        let modern = handler.respond(to: Data(batch.utf8), headers: headers("tools/list"))
+        #expect(modern.status == 400)
+        let unknown = handler.respond(to: Data(batch.utf8), headers: headers("tools/list", version: "1999-01-01"))
+        #expect(unknown.status == 400)
+        let legacy = handler.respond(to: Data(batch.utf8),
+                                     headers: MCPRequestHeaders(protocolVersion: "2025-03-26", method: nil, name: nil))
+        #expect(legacy.status == 200)
+    }
+
     /// An older client on the same endpoint still gets the handshake.
     @Test func legacyClientIsServedAlongsideModern() throws {
         let handler = try makeHandler()
@@ -661,6 +676,52 @@ struct MCPClientConfigTests {
                 try CodexConfigEditor.upsert(into: layout, endpoint: endpoint)
             }
         }
+    }
+
+    @Test func tomlKeepsCRLFAndFindsTheExistingTable() throws {
+        let existing = "[mcp_servers.ephemeris]\r\nurl = \"http://old/mcp\"\r\nenabled = true\r\n"
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(edited.replacedExisting)
+        #expect(edited.text.components(separatedBy: "[mcp_servers.ephemeris]").count == 2)
+        #expect(!edited.text.contains("http://old/mcp"))
+        #expect(edited.text.replacingOccurrences(of: "\r\n", with: "").contains("\n") == false)
+
+        let appended = try CodexConfigEditor.upsert(into: "model = \"x\"\r\n", endpoint: openEndpoint)
+        #expect(appended.text == "model = \"x\"\r\n\r\n[mcp_servers.ephemeris]\r\nurl = \"http://127.0.0.1:51234/mcp\"\r\n")
+    }
+
+    /// A prompt that quotes a config example is text, not configuration.
+    @Test func tomlIgnoresTableHeadersInsideMultiLineStrings() throws {
+        let existing = "developer_instructions = \"\"\"\nExample:\n[mcp_servers.ephemeris]\nurl = \"x\"\n\"\"\"\n"
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(!edited.replacedExisting)
+        #expect(edited.text.hasPrefix(existing))
+        #expect(edited.text.components(separatedBy: "Bearer abc123").count == 2)
+
+        let multiLineCommand = "[mcp_servers.ephemeris]\ncommand = \"\"\"\n/old/helper\n\"\"\"\nenabled = true\n"
+        let replaced = try CodexConfigEditor.upsert(into: multiLineCommand, endpoint: endpoint)
+        #expect(!replaced.text.contains("/old/helper"))
+        #expect(!replaced.text.contains("\"\"\""))
+        #expect(replaced.text.contains("enabled = true"))
+    }
+
+    @Test func tomlReplacesDottedHeaderKeysAndFindsQuotedTableNames() throws {
+        let dotted = "[mcp_servers.ephemeris]\nurl = \"a\"\nhttp_headers.Authorization = \"Bearer old\"\n"
+        let edited = try CodexConfigEditor.upsert(into: dotted, endpoint: endpoint)
+        #expect(!edited.text.contains("Bearer old"))
+
+        let quoted = "[mcp_servers.\"ephemeris\"]\nurl = \"a\"\n"
+        let quotedEdit = try CodexConfigEditor.upsert(into: quoted, endpoint: endpoint)
+        #expect(quotedEdit.replacedExisting)
+        #expect(!quotedEdit.text.contains("[mcp_servers.ephemeris]"))
+    }
+
+    /// A different server whose name merely starts the same way is not ours.
+    @Test func tomlLeavesSimilarlyNamedServersAlone() throws {
+        let existing = "mcp_servers.ephemeris_backup.url = \"http://other/mcp\"\n"
+        let edited = try CodexConfigEditor.upsert(into: existing, endpoint: endpoint)
+        #expect(edited.text.hasPrefix(existing))
+        #expect(edited.text.contains("[mcp_servers.ephemeris]"))
     }
 
     @Test func claudeCodeCommandCarriesTheToken() {
