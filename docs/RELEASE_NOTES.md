@@ -1,6 +1,16 @@
 # Ephemeris release notes
 
-> User-facing "what's new" per released version, newest first. This is the announcement copy of record (GitHub Releases and Sparkle release notes). Per the documentation standard this is a Draft doc: Sidecar drafts, the owner tone-checks before anything reaches users. Ephemeris has six releases to date.
+> User-facing "what's new" per released version, newest first. This is the announcement copy of record (GitHub Releases and Sparkle release notes). Per the documentation standard this is a Draft doc: Sidecar drafts, the owner tone-checks before anything reaches users. Ephemeris has seven releases to date.
+
+## 2.1, 2026-12-13
+
+The guide chart is easier to work in when you zoom. The statistics now follow the zoom: while the chart is zoomed, the stats strip, the Statistics card and the scatter inset describe the stretch you are looking at, marked "Visible range". You can move along a zoomed session by scrolling over the chart or dragging the new position bar beneath it. The time axis shows clock time under the elapsed time, and so does the hover readout.
+
+Ephemeris now labels the two scales it works with as "Guide scale" and "Imaging", in place of a bare "Pixel scale". In the rig editor, number fields show only the value and its unit, and the Rig Profiles footer reads correctly for ASIAir rigs.
+
+Connecting an AI assistant is simpler and reaches further. The MCP Server window has a one-click tile each for Claude Code, Codex, and Claude Desktop. Claude Code and Codex now share one connection to Ephemeris on your Mac, so both read the live library while Ephemeris is open. The Codex tile covers Codex in the ChatGPT desktop app, the Codex command line tool, and the Codex IDE extension; an ordinary ChatGPT chat can't reach an app on your Mac. Assistants on that connection can now look up a single rig, night, or observation, and list sessions, targets, annotations, and Guiding Assistant results. Everything an assistant can do is still read-only.
+
+Thanks to the ASIAir user whose email led to the chart changes. Requires macOS 15 (Sequoia).
 
 ## 2.0.4, 2026-11-18
 

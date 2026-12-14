@@ -92,8 +92,9 @@ live endpoint exercised with curl: token gate, `server/discover`, stateless
 `tools/list` and `tools/call`, header mismatch (400, `-32020`), the legacy
 handshake, the new tools against the real library, and 405 on GET and DELETE.
 After the owner connected the tile, `codex exec` called `get_corpus_summary`
-through the written entry and got the library back. Not yet verified: a real
-Claude Code session, and a Codex task inside the ChatGPT desktop app.
+through the written entry and got the library back. A one-off Claude Code
+session pointed at the same address did the same, and the owner confirmed
+Codex and Claude Desktop from their own sessions. Shipped in 2.1.
 
 **Codex review.** One round, seven findings. Six accepted and fixed, each with
 a test: the Codex file editor now keeps CRLF line endings and finds the
