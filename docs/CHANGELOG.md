@@ -4,7 +4,7 @@
 
 ## 2.1, 2026-12-13 (tag `v2.1`, build 6)
 
-Feature release from `main`: the chart work from one ASIAir user's feedback, and one local MCP connection shared by Claude Code and Codex. Before the release, real sessions in Claude Code, Codex, and Claude Desktop each read the library through the connection.
+Feature release from `main`, released 2026-12-13 (Developer ID signed, notarized, Sparkle appcast with deltas from 2.0, 2.0.1, 2.0.2, 2.0.3, and 2.0.4, each verified with `BinaryDelta apply` to rebuild the signed app byte for byte): the chart work from one ASIAir user's feedback, and one local MCP connection shared by Claude Code and Codex. Before the release, real sessions in Claude Code, Codex, and Claude Desktop each read the library through the connection.
 
 **One MCP connection shared by Claude Code and Codex**, built 2026-12-13 on branch `mcp-shared-http`. Record: `docs/decisions/2026-12-13-shared-local-mcp-endpoint.md`.
 

@@ -22,7 +22,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** both numbers are right; they measure different things. The Summary shows the guide scale from the log header (`LogSummaryView.swift:92`): 206.265 × 4.0 μm / 416 mm = 1.98, the ASI220MM Mini having 4.0 μm pixels. The rig list and editor show the imaging scale: 206.265 × 3.76 μm / 416 mm = 1.864. With an off-axis guider the two share a focal length, so they land close enough to look like one number computed wrongly. Neither place says which scale it is: "Pixel scale" appears unqualified in the Summary, the session stats strip (`SessionDetailView.swift:416`) and the inspector (`SessionInspectorView.swift:195`, `:319`), and the rig list shows a bare `1.86"/px`. The help page "Pixel scale and imaging resolution" explains the difference, but the user has to suspect it first. The user said another rig "displayed correctly"; not checked, since that log was not sent.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** the header value is now labeled "Guide scale" in the Summary, the stats strip and the inspector, with a tooltip saying where it comes from; the rig list shows `Imaging 1.86"/px`. The help page names both labels. No calculation changed.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-003: Statistics for a zoomed range
 - **Kind:** feature request (parity with phdlogview)
@@ -30,7 +30,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** confirmed. A zoom drag only sets the chart's visible range (`GuideGraphView.swift:162`); the stats strip and inspector always cover the whole session less exclusions. The scatter inset already follows the zoom, so the app is inconsistent with itself. The help page "Zoom and manual exclusions" does not say that statistics ignore the zoom.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** while the chart is zoomed, the stats strip (frames, duration, RMS, peak, verdict), the inspector's Statistics card and the scatter inset cover the visible range, and a "Visible range" entry says so. The Summary, frequency analysis, exports and the Library still use the whole session. A range with no usable frames shows no verdict and no figures. `SessionStatsCalculator.calculate` takes an optional `timeRange`; the range lives in one `ChartViewport` per window.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-004: Pan along the session while zoomed
 - **Kind:** feature request (parity with phdlogview)
@@ -38,7 +38,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** zoom exists (drag a range, ⌘0 to reset) but there is no pan: seeing the next stretch means resetting and dragging again.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** scrolling over a zoomed chart (trackpad or wheel) slides it along the session, and a position bar under the chart can be dragged or clicked. Statistics catch up when the pan pauses, and the chart rebuilds only when the view leaves a wider cached window, so a pan does not rescan the session on every scroll event. Pinch to zoom was not added.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-005: Clock time on the guide graph's time axis
 - **Kind:** feature request
@@ -46,7 +46,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** the axis shows elapsed time only (`GuideGraphView.formatTime`). Each session already carries its start time (`GuideSession.startedAt`), and the session list and Summary table show clock start times, so the data is there.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** each time-axis tick shows elapsed time with the clock time under it (seconds appear once the view is under fifteen minutes), and the hover readout shows both. Both are always shown; there is no toggle. Logs with no session start time show elapsed time only.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-006: What MCP is, and whether connecting Claude needs a paid service
 - **Kind:** knowledge gap (help)
@@ -55,7 +55,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Owner's answer (2026-12-12):** the feature is built for Claude. Turn it on and it makes a local connection to the Claude app; from there the user can ask Claude to explore their data, about guiding in general, and how to improve. This is the plain-words framing the help page lacks. On cost, the owner's belief is that a free Claude account is enough. Anthropic's 2024 MCP announcement says every Claude plan can connect local servers to the desktop app; no current page was found that restates it (checked 2026-12-12). The setup steps on the help page still apply, and they are short.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** the help page gained "What this is" and "What you need" sections using the owner's framing. On cost it says Ephemeris's side is free and points to Anthropic for what each plan includes. The direct answer to the user is in a reply drafted 2026-12-12; whether it was sent is not recorded here.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-007: Rig editor shows example values beside the number fields
 - **Kind:** bug, found in the screenshot (not reported by the user)
@@ -63,7 +63,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** `doubleField` and `optionalDoubleField` (`RigProfileEditorView.swift:191`, `:204`) pass the example text as the text field's title, which this form draws as a visible label, where it was meant as placeholder text inside an empty field. The "Mount model" field in the same form passes its example as `prompt:` and looks right. The guide train fields use the same helpers, so they have the same fault. Not yet reproduced in a build.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** the number fields now show only the value and its unit (`mm`, `μm`, `×`); the example values are gone at the owner's direction (they were his own rig). An empty reducer field reads "None" and no longer wraps. Checked in a rendered image of the editor.
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-008: Rig Profiles footer is wrong for ASIAir rigs
 - **Kind:** copy bug, found in the screenshot (not reported by the user)
@@ -71,7 +71,7 @@ FB-002 to FB-008 come from one email to the owner from an ASIAir user (not a Git
 - **Finding:** the footer in `RigProfilesWindow.swift:81` predates the guide-train identity added in 2.0.2 and was not updated with it. It also contains an em dash.
 - **Triage:** accepted (owner, 2026-12-12).
 - **Built:** the footer now reads "Each rig is matched to its logs by the PHD2 profile name, or for ASIAir logs by the guide train, so that part can't be edited. Everything else on the right can."
-- **Status:** open; built on `main` 2026-12-12, unreleased
+- **Status:** open; built on `main` 2026-12-12, released in 2.1 on 2026-12-13
 
 ## FB-001: ASIAir guide log reported as failing to open
 - **Source:** email to the owner from an ASIAir user (not a GitHub issue), 2026-10-19, with one ASIAir log attached

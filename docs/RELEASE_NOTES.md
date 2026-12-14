@@ -10,6 +10,8 @@ Ephemeris now labels the two scales it works with as "Guide scale" and "Imaging"
 
 Connecting an AI assistant is simpler and reaches further. The MCP Server window has a one-click tile each for Claude Code, Codex, and Claude Desktop. Claude Code and Codex now share one connection to Ephemeris on your Mac, so both read the live library while Ephemeris is open. The Codex tile covers Codex in the ChatGPT desktop app, the Codex command line tool, and the Codex IDE extension; an ordinary ChatGPT chat can't reach an app on your Mac. Assistants on that connection can now look up a single rig, night, or observation, and list sessions, targets, annotations, and Guiding Assistant results. Everything an assistant can do is still read-only.
 
+The built-in help has been brought up to date with everything added since 2.0, and now has illustrations: how to read the guide chart, what zooming does to the statistics, and what the five common guiding patterns look like.
+
 Thanks to the ASIAir user whose email led to the chart changes. Requires macOS 15 (Sequoia).
 
 ## 2.0.4, 2026-11-18

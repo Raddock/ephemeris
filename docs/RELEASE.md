@@ -15,7 +15,9 @@ on the new one, then delete the exported file.
 
 ## Every release
 
-> Status note (updated 2026-11-18): 2.0.4 shipped (tag `v2.0.4` on `39a60b7`; deltas from all four prior builds, each verified with `BinaryDelta apply`). After publishing, `releases/latest/download/appcast.xml` (the feed URL in the app) kept redirecting to the previous release for about 15 seconds while the zip and deltas already resolved; check the redirect's `location` header points at the new tag before declaring a release live.
+> Status note (updated 2026-12-13): 2.1 shipped (tag `v2.1` on `aa2385e`, build 6; built, signed, and notarized on the MacBook Air; deltas from all five prior builds, each verified with `BinaryDelta apply`; the feed redirect pointed at `v2.1` on the first check). `generate_appcast` needed `--download-url-prefix https://github.com/Raddock/ephemeris/releases/latest/download/`. The help book was reviewed against everything since 2.0 and the index rebuilt before archiving. Not done for 2.1: an installed 2.0.4 was not walked through Check for Updates, and the Sidecar refresh of `README.md` and `docs/PROJECT_STATE.md` (both still describe 2.0.4) has to be run on the Studio.
+>
+> 2.0.4 shipped (tag `v2.0.4` on `39a60b7`; deltas from all four prior builds, each verified with `BinaryDelta apply`). After publishing, `releases/latest/download/appcast.xml` (the feed URL in the app) kept redirecting to the previous release for about 15 seconds while the zip and deltas already resolved; check the redirect's `location` header points at the new tag before declaring a release live.
 >
 > 2.0.3 shipped the same day as 2.0.2 (tag `v2.0.3` on `a4bf137`; deltas from 2.0, 2.0.1, and 2.0.2). Before publishing, each delta was checked with Sparkle's `BinaryDelta apply` against the unzipped prior release and compared to the signed app (`diff -r`: identical), and the signed build opened a real ASIAir log and re-ingested it. `generate_appcast` drops the oldest full entry past three versions; that is harmless because clients read only the newest item, which carries the deltas.
 >
