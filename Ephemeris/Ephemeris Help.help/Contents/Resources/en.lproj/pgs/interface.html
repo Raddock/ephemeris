@@ -33,7 +33,7 @@
 <p>Shows whichever section is selected:</p>
 <ul>
     <li><strong>Summary</strong> — aggregate stats and a sortable table of every session, with <span class="pill best"><span class="dot"></span>Best</span> and <span class="pill worst"><span class="dot"></span>Worst</span> chips on the matching rows and a Total RMS quality bar visualising relative quality across the night.</li>
-    <li><strong>Guiding</strong> — the time-series chart, statistics strip, and chart controls bar.</li>
+    <li><strong>Guiding</strong> — the time-series chart, statistics strip, and chart controls bar. When you zoom the chart, a position bar appears under it for moving along the session, and the statistics describe the stretch in view. See <a href="zoom-and-exclusions.html">Zoom and manual exclusions</a>.</li>
     <li><strong>Calibration</strong> — the dx/dy XY plot with concentric reference rings.</li>
 </ul>
 
@@ -41,20 +41,23 @@
 <p>Shows context for whatever is selected, organized as bordered cards. Each card has its own SF Symbol icon, title, and a thin border so sections don't run into each other:</p>
 <ul>
     <li><strong>Session</strong> — start time, frame counts, duration.</li>
-    <li><strong>Statistics</strong> — <span class="tag-ra">RMS RA</span>, <span class="tag-dec">RMS Dec</span>, total RMS, peaks, drift, polar-alignment estimate. RA and Dec values are color-tinted to match the chart series.</li>
-    <li><strong>Optics</strong> — pixel scale and declination.</li>
+    <li><strong>Statistics</strong> — <span class="tag-ra">RMS RA</span>, <span class="tag-dec">RMS Dec</span>, total RMS, peaks, drift, polar-alignment estimate. RA and Dec values are color-tinted to match the chart series. While the chart is zoomed, this card describes the visible range and says so.</li>
+    <li><strong>Optics</strong> — guide scale (the guide camera's pixel scale, from the log) and declination. The imaging scale belongs to the rig and is set in <a href="rig-profiles.html">Rig profiles</a>.</li>
     <li><strong>Mount</strong> / <strong>AO</strong> — name, guide algorithms, guiding-enabled state, max durations, and minimum-move thresholds per axis.</li>
     <li><strong>Events</strong> — settling, dither, frame drops, lock changes. Click any event to jump the chart's selection rule to that frame.</li>
     <li><strong>Observations</strong> — Ephemeris's findings for the selected session, collapsed behind a header with a count badge, below the data cards. Findings about the whole night live in the Summary's inspector instead — its <em>Night report</em> lists everything, with a time label on cards that came from a specific session. See <a href="observations.html">Reading observations</a>.</li>
 </ul>
 <p>Toggle the inspector with <kbd>⌥⌘I</kbd>.</p>
 
+<h2>Other windows</h2>
+<p>Two more windows open from the <strong>Ephemeris</strong> menu: <strong>Rig Profiles…</strong> (<kbd>⇧⌘,</kbd>), where you describe each rig's imaging side (see <a href="rig-profiles.html">Rig profiles</a>), and <strong>MCP Server…</strong>, where you can connect an AI assistant to your library (see <a href="mcp-claude.html">Connecting Claude or Codex</a>).</p>
+
 <h2>Toolbar</h2>
 <ul>
     <li><strong>Log Library</strong> (<kbd>⇧⌘L</kbd>) — jump back to the multi-night <a href="log-library.html">Library</a> to see this log in context.</li>
     <li><strong>Share / Export</strong> (<kbd>⌘E</kbd>) — chart PNG, session CSV, frame CSV, or log-summary CSV via the system share sheet.</li>
     <li><strong>Frequency analysis</strong> (<kbd>⌘F</kbd>) — opens the FFT sheet for the current session.</li>
-    <li><strong>Reset zoom</strong> (<kbd>⌘0</kbd>) — clears any drag-to-zoom range.</li>
+    <li><strong>Reset zoom</strong> (<kbd>⌘0</kbd>) — clears any drag-to-zoom range and returns the statistics to the whole session.</li>
     <li><strong>Inspector toggle</strong> (<kbd>⌥⌘I</kbd>).</li>
 </ul>
 

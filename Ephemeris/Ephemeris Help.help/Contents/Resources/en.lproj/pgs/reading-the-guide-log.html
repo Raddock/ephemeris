@@ -68,6 +68,10 @@
 <p>If a log contains values Ephemeris couldn't read (usually because the file was truncated or corrupted on disk), those values are treated as zero, and the session inspector shows a <strong>Damaged data in this log</strong> warning card with the count. Treat that session's numbers with care: because the unreadable values became zeros, the statistics may <em>understate</em> the real guiding error. If you still have the original file, re-copy it and reopen.</p>
 <p>Old logs saved with unusual legacy text encodings open normally: when a file isn't valid UTF-8, Ephemeris falls back to a Latin-1 reading rather than rejecting the file as unreadable.</p>
 
+<h2>Logs from a ZWO ASIAir</h2>
+<p>The ASIAir guides with software based on PHD2 and writes a guide log in the same format, named <code>PHD2_GuideLog_…</code> like any other. Ephemeris reads it as a PHD2 log. Two things differ: the log carries no PHD2 version number and no equipment profile name, so Ephemeris identifies the rig from the guide camera, guide focal length, and mount in the header (see <a href="rig-profiles.html">Rig profiles</a>), and advice that names a PHD2 dialog carries a note that ASIAir settings live in the ASIAir app.</p>
+<p>The ASIAir also saves an <code>Autorun_Log_…</code> file for each imaging session. That one records the imaging sequence, not guiding. If you open it, Ephemeris says so and points you to the guide log from the same night.</p>
+
 <h2>Where this shows up in Ephemeris</h2>
 <p>Everything described above is the document window: the sidebar lists each guiding and calibration section, the chart plots the frame table, the <span class="tag-mass">Star mass</span> / <span class="tag-snr">SNR</span> sub-charts plot the diagnostics columns, and the inspector's <strong>Events</strong> card lists the INFO lines. The statistics cards and the Library's per-night numbers are all computed from these same rows.</p>
 </div>

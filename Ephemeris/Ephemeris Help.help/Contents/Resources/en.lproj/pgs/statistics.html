@@ -16,7 +16,7 @@
 <p class="lede">Each guiding session is reduced to a small set of numbers. Here is what they mean and how they are calculated.</p>
 
 <h2>RMS RA, RMS Dec, Total RMS</h2>
-<p>Standard deviation of the per-axis raw distance, in pixels (and arc-seconds when a pixel scale is available). Total RMS is the geometric sum:</p>
+<p>Standard deviation of the per-axis raw distance, in pixels (and arc-seconds, using the guide scale from the log header). Total RMS is the geometric sum:</p>
 <p><code>Total = √(RMS_RA² + RMS_DEC²)</code></p>
 <p>Excluded frames (PHD2 errors and any manual exclusions you've added) are skipped. The frame count shown as <code>X / Y</code> means <code>X</code> included out of <code>Y</code> total.</p>
 <div class="warn"><strong>Caveat:</strong> If the log contained values Ephemeris couldn't read (a truncated or corrupted file, usually), they are treated as zero and the inspector shows a <strong>Damaged data in this log</strong> warning with the count. Statistics for that session may understate the real guiding error. See <a href="reading-the-guide-log.html">Reading your guide log</a>.</div>
@@ -34,10 +34,16 @@
 
 <div class="warn"><strong>Caveat:</strong> A polar-alignment estimate from one session is approximate. PHD2's drift-align tool measures two stars near the meridian and equator and is more accurate.</div>
 
+<h2>When the chart is zoomed</h2>
+<p>Zooming the guide chart narrows these figures to the stretch in view. The stats strip, the inspector's Statistics card, and the scatter inset all describe the visible range, and each is marked <strong>Visible range</strong> while they do. Reset the zoom (<kbd>⌘0</kbd>) and they describe the whole session again. The Summary view, frequency analysis, exports, and the Log Library always use the whole session. See <a href="zoom-and-exclusions.html">Zoom and manual exclusions</a>.</p>
+
 <h2>Aggregate statistics (Summary view)</h2>
 <p>The Summary aggregates per-session RMS using a frame-count-weighted formula:</p>
 <p><code>Aggregate RMS = √(Σ(RMS_i² · n_i) / Σn_i)</code></p>
 <p>This is what you'd get if you concatenated every session's data and computed RMS on the whole stream. Sessions with more frames contribute proportionally more.</p>
+
+<h2>Night RMS (Log Library)</h2>
+<p>The Library sums a night up differently from the Summary view. A night's RMS there is the typical session: half of the night's guiding time was at or below it. A few minutes of runaway guiding, such as a mount that stopped tracking, can outweigh hours of good guiding in a weighted aggregate, and this figure is built so they can't. The worst session still shows those stretches. Nights added before Ephemeris 2.0.2 keep the older figure until you re-import their logs. See <a href="log-library.html">The Log Library</a>.</p>
 
 <h2>Best and worst session</h2>
 <p>The session with the smallest Total RMS is tagged <strong>Best</strong>; the largest is <strong>Worst</strong>. Both are clickable shortcuts to jump straight to that session's chart.</p>
