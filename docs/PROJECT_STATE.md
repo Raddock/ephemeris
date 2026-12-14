@@ -1,12 +1,12 @@
 # Ephemeris — Project State (v2)
 
-> Generated from commit 84d602c at version 2.0.4 / build 5, 2026-12-05.
+> Generated from commit ac7611b at version 2.1 / build 6, 2026-12-13.
 
 <!-- sidecar:facts:begin -->
-> **Measured at `84d602c` (`main`), 2026-12-05:** 95 Swift files in the app target `Ephemeris/`; 18,540 lines of Swift; 27 test files.
+> **Measured at `ac7611b` (`main`), 2026-12-13:** 100 Swift files in the app target `Ephemeris/`; 20,188 lines of Swift; 28 test files.
 <!-- sidecar:facts:end -->
 
-*Snapshot for design / strategy reference. Generated from the codebase on the `main` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the app as of 2.0.4. The point releases since 2.0, 2.0.1 to 2.0.4, are recorded in `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Releases are cut from `main` (`RELEASE.md`), and since 2026-12-05 this document is generated from `main`. For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
+*Snapshot for design / strategy reference. Generated from the codebase on the `main` branch and not from memory. **2.0 shipped 2026-07-31**: `v2` was merged to `main`, tagged `v2.0`, and published to GitHub Releases with a Sparkle appcast; everything below describes the app as of 2.1. The releases since 2.0, the point releases 2.0.1 to 2.0.4 and the feature release 2.1, are recorded in `CHANGELOG.md` and `RELEASE_NOTES.md`; deferred work lives in `ROADMAP.md`. Releases are cut from `main` (`RELEASE.md`), and since 2026-12-05 this document is generated from `main`. For an outside reader: this is an open-source (GPLv3) project, and this document plus the README are the honest picture of where it stands. Supersedes the v1 snapshot; see `docs/ephemeris-2.0-design-document.md` for the design the v2 build followed.*
 
 ## 1. Summary
 
@@ -15,7 +15,7 @@ Ephemeris is a native macOS app for astrophotographers built around PHD2 guide l
 - **A persistent Log Library** (SwiftData) that ingests every log you open or bulk-import, organized per rig, with a cross-night trend chart, a PHD2 hygiene strip (calibration / Guiding Assistant / polar-alignment freshness), and a Recent Nights table.
 - **A recommender engine**: the 21 single-night and 4 cross-night rule generators that shipped in 2.0, plus a lost-star observer added in 2.0.4, turn raw stats into plain-language observations ("calibration is 34 days old", "Dec drift would trail stars on a 5-minute sub at your imaging scale"), each tagged with a source authority (PHD2 manual / PHD2 measurement / heuristic) that controls how assertive the wording is. Stretches where guiding had lost the star are cut out of the night before the other generators read it.
 - **Rig profiles**: equipment metadata (imaging train, guide train, mount class) keyed to the immutable PHD2 profile name from the log, or, for ASIAir logs (which leave the profile name blank), to a key built from the guide train in the log header, with a user-editable display name. The imaging pixel scale anchors star-shape prediction and RMS verdict colors.
-- **An embedded MCP server** — a loopback-only HTTP listener inside the app exposing read-only library tools, bearer-token gated by default (plus a bundled stdio helper binary with a one-click Claude Desktop / Claude Code installer, and a documented tunnel recipe for ChatGPT connectors: `docs/chatgpt-connector.md`).
+- **An embedded MCP server** — a loopback-only HTTP listener inside the app exposing read-only library tools, bearer-token gated by default. Since 2.1 it is the one local connection shared by Claude Code and Codex, each set up by a one-click tile in the MCP Server window; a bundled stdio helper binary serves Claude Desktop, and `docs/chatgpt-connector.md` documents the tunnel an ordinary ChatGPT chat still needs.
 - **Annotations and sub-quality feedback** — user-recorded events (equipment changes, environment notes) and per-night star-shape verdicts that feed back into the recommender (e.g. "you rated this night trailed but guiding was sub-pixel — suspect differential flexure").
 - **App Intents** — "Open most recent log" and "Show recent trends" exposed to Shortcuts / Spotlight / Siri.
 
@@ -25,7 +25,7 @@ It remains a reimplementation lineage of `agalasso/phdlogview` (GPLv3); see `COD
 
 - **macOS deployment target:** 15.0 (Sequoia).
 - **Swift version:** 5.0 toolchain with Swift 6 concurrency idioms (`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, explicitly `nonisolated` parser/model/stat types, a `ModelActor` ingestor).
-- **UI framework:** SwiftUI throughout; AppKit interop only for window-subtitle override, `NSOpenPanel` flows (bulk import, installer), and `ImageRenderer` export.
+- **UI framework:** SwiftUI throughout; AppKit interop only for window-subtitle override, `NSOpenPanel` flows (bulk import, installer), scroll-wheel capture for panning a zoomed chart, and `ImageRenderer` export.
 - **Persistence:** SwiftData (`SchemaV1`, 7 entities), store at `~/Library/Application Support/Ephemeris/Library.store` (inside the sandbox container). A `SchemaMigrationPlan` (`LibraryMigrationPlan`, empty stages for now) is registered on the ModelContainer so future schema versions migrate in place. No CloudKit sync, but the schema is CloudKit-clean (no unique attributes, optional relationships, defaults).
 - **Charts:** Swift Charts (guide chart, calibration plot, scatter inset, FFT, library trend chart).
 - **Math:** Accelerate (vDSP real FFT) for the periodogram; straight Swift elsewhere.
@@ -44,15 +44,15 @@ Layered by convention, not enforcement:
 
 **Model layer (`Model/`).** Plain `Sendable` value types. The v1 set (`GuideLog`, `GuideSession`, `GuideEntry`, `Calibration`, …) plus v2 domain types: `RigProfile` (+ `MountClass`, `GuideConfiguration`, `ImagingScale`), `RigIdentity` (the one place a log becomes a rig key), `RecommenderObservation` (scope / category / severity / confidence / evidence / source authority), `Annotation`, `SubQualityVerdict`, `SourceAuthority`, `PHD2Tool`, `PHD2Algorithm`.
 
-**Stats layer (`Stats/`).** Unchanged in spirit from v1: pure functions, no caching. `SessionStatsCalculator`, `LogAggregateStats`, `FrequencyAnalyzer`, `GuideSessionMerger`, `CSVExporter`, plus `NightRMS` (the one definition of a night's RMS, added in 2.0.2) and `LostStar` (lost-star detection, added in 2.0.4).
+**Stats layer (`Stats/`).** Unchanged in spirit from v1: pure functions, no caching. `SessionStatsCalculator` (since 2.1 `calculate` takes an optional `timeRange`, so statistics can describe the visible part of a zoomed chart), `LogAggregateStats`, `FrequencyAnalyzer`, `GuideSessionMerger`, `CSVExporter`, plus `NightRMS` (the one definition of a night's RMS, added in 2.0.2) and `LostStar` (lost-star detection, added in 2.0.4).
 
 **Recommender layer (`Recommender/`).** `RecommenderEngine` is stateless; it runs an array of `RecommenderGenerator`s over a `SingleNightContext` (the night with lost-star stretches cut, the log as parsed in `rawLog`, the rig profile, the lost-star findings, and per-session stats) and `CrossNightGenerator`s over a `CrossNightContext` (the rig's `NightRecordEntity` corpus). Supporting pure logic lives beside it: `StarShapePredictor`, `TargetClustering`, `Astronomy` (galactic latitude, alt/az, hour angle), `SessionHeaderProperties`, `HelpTopic`.
 
-**Persistence layer (`Persistence/`).** `EphemerisLibrary` (ModelContainer facade, in-memory mode for tests), `SchemaV1` (the 7 `@Model` entities), `LibraryIngestor` (a `ModelActor` running the idempotent ingest pipeline), `LibraryBulkImporter` + `ImportCoordinator` (folder import), `SourceFolderBookmarks`, `ForumPostExporter`, `GAResultParser`, `CoreSpotlightIndexer`, `ClaudeConfigInstaller`.
+**Persistence layer (`Persistence/`).** `EphemerisLibrary` (ModelContainer facade, in-memory mode for tests), `SchemaV1` (the 7 `@Model` entities), `LibraryIngestor` (a `ModelActor` running the idempotent ingest pipeline), `LibraryBulkImporter` + `ImportCoordinator` (folder import), `SourceFolderBookmarks`, `ForumPostExporter`, `GAResultParser`, `CoreSpotlightIndexer`, `MCPClientInstaller` (the one-click client setup, with its pure parts in `MCPClientConfig` and `CodexConfigEditor`; it replaced `ClaudeConfigInstaller` in 2.1).
 
-**MCP layer (`MCPServer/`).** `MCPEmbeddedServer` (NWListener on 127.0.0.1, dynamic port persisted in UserDefaults, bearer token generated on first use and persisted, status state machine), `MCPConnectionHandler` (HTTP request handling, origin hardening, bearer-token check), `MCPProtocolHandler` (JSON-RPC), `MCPTools` (tool registry reading the library).
+**MCP layer (`MCPServer/`).** `MCPEmbeddedServer` (NWListener on 127.0.0.1, dynamic port persisted in UserDefaults, bearer token generated on first use and persisted, status state machine), `MCPConnectionHandler` (HTTP request handling, origin hardening, bearer-token check), `MCPProtocolHandler` (JSON-RPC, serving both the stateless and the handshake protocol revisions; see §7), `MCPJSONRPC` (request, response, and error types), `MCPTools` (tool registry reading the library) with the detail tools added in 2.1 in `MCPToolsDetail`, and `MCPHelpSummaries` (the text behind `get_help_topic`).
 
-**View layer (`Views/`).** SwiftUI views; per-window UI state in `@State`, persisted chart preferences in `ChartViewState` (`@Observable`, UserDefaults-backed). All guide charts (guide graph, diagnostic graph, scatter inset) render cached decimated models (`GuideChartData`) rather than raw entries, so a 200k-frame night stays fluid; the FFT sheet caches its spectrum per input key. New v2 surfaces are described in §5.
+**View layer (`Views/`).** SwiftUI views; per-window UI state in `@State`, persisted chart preferences in `ChartViewState` (`@Observable`, UserDefaults-backed). All guide charts (guide graph, diagnostic graph, scatter inset) render cached decimated models (`GuideChartData`) rather than raw entries, so a 200k-frame night stays fluid; the FFT sheet caches its spectrum per input key. Since 2.1 a `ChartViewport` (`@Observable`, one per document window) holds the visible range of a zoomed chart for the chart, the stats strip, and the inspector, and resets when the selection changes; the chart models are rebuilt only when the view leaves a wider cached window (`ChartDataWindow`), then once more at full detail when it settles, and a rebuild touches only the frames in range (`GuideChartData.SessionIndex`, built once per session, found by binary search). New v2 surfaces are described in §5.
 
 **Data flow.** Opening a document parses it (as in v1) *and* auto-ingests it into the library: parse → night stats → pointing context → recommender → upsert. Bulk import drives the same ingest per file. Library views query SwiftData directly; observations are recomputed on every ingest so threshold changes propagate without re-import.
 
@@ -85,10 +85,10 @@ Layered by convention, not enforcement:
 
 `EphemerisApp` declares seven scenes:
 
-1. **`DocumentGroup`** (read-only `GuideLogDocument` → `ContentView`) — the v1 single-log viewer, lightly enhanced: observation cards in the inspector (data-first layout with the session's numbers up top; observations collapsed by default, and session-anchored findings shown only under their own session), auto-ingest on open, commands for Log Library (⇧⌘L), Rig Profiles, MCP Server, Import Folder.
+1. **`DocumentGroup`** (read-only `GuideLogDocument` → `ContentView`) — the v1 single-log viewer, lightly enhanced: observation cards in the inspector (data-first layout with the session's numbers up top; observations collapsed by default, and session-anchored findings shown only under their own session), auto-ingest on open, commands for Log Library (⇧⌘L), Rig Profiles, MCP Server, Import Folder. Since 2.1, while the guide chart is zoomed the stats strip, the inspector's Statistics card, and the scatter inset describe the visible range (marked "Visible range"; a range with no usable frames shows no verdict and no figures), scrolling over the chart or dragging the position bar under it pans along the session, the time axis and hover readout show clock time under the elapsed time, and the two scales are labeled "Guide scale" and "Imaging".
 2. **`WindowGroup` "Log Library"** (`id: library`, 980×720, `.defaultLaunchBehavior(.presented)`) — the app now launches into the library, not an open panel. NavigationSplitView: rig sidebar → detail with date-range picker (Week/Month/Year/Custom/All; presets anchor to the rig's most recent ingested night, so the header reads "week ending <date>"), trend chart (dragging across it zooms into that period by switching to a custom range), hygiene strip, active-observations panel (collapsible behind a remembered header disclosure; RA/Dec pairs of the same finding merge into one title-only card via `ObservationPairMerger`, with per-axis sections when expanded; storage and MCP stay per-axis), Recent Nights table (verdict-tinted RMS, predicted star shape, sub-quality rating, annotations; double-click reopens the source log via bookmarks). Empty states distinguish "no nights in this range" from "no nights ingested at all". Rig deletion via context menu or ⌘⌫.
 3. **`Window` "Rig Profiles"** (`id: rigProfiles`, 720×540): rig list + full profile editor (imaging/guide train, mount class, display name, notes), with guide-train auto-fill from the PHD2 log header and a header-hint button; for ASIAir rigs the editor and the inspector say "ASIAir guide train" instead of "PHD2 profile".
-4. **`Window` "MCP Server"** (`id: mcpServer`, 640×620) — server status/port, connection stats, restart, bearer-token display and require-token toggle, one-click Claude Desktop / Claude Code installers, manual-config fallback display.
+4. **`Window` "MCP Server"** (`id: mcpServer`, 640×620) — server status/port, connection stats, restart, bearer-token display and require-token toggle, three one-click connect tiles (Claude Code, Codex, Claude Desktop), manual-config fallback display.
 5. **`Window` "Importing PHD2 logs"** (`id: library-import`, 600×460) — bulk-import progress. A standalone window rather than a sheet (sheets were collapsing under this OS version).
 6. **`Window` "About Ephemeris"** — custom About panel (v1 heritage).
 7. **`Settings`** — flat single-pane app settings, including a library-reset action (open library windows refresh after a reset).
@@ -121,9 +121,13 @@ Plus the Apple Help Book (⌘?) and the frequency-analysis sheet from v1.
 
 Two transports, one data source (the SwiftData library):
 
-**Embedded (primary).** `MCPEmbeddedServer` runs inside the app — Network.framework listener bound to 127.0.0.1 only, dynamic port persisted across launches, JSON-RPC over HTTP POST. Since the 2026-07-31 hardening pass, POST `/mcp` requires a bearer token by default: the token is generated on first use, persisted, shown in the MCP Server window, and requests without it get 401 plus a `WWW-Authenticate: Bearer` header (the user can turn the requirement off; doing so restores the previous any-local-process exposure). Hardened against browser cross-origin probing and malformed input (a supplied-but-invalid `rig_id` is an error, not a fall-through to "all rigs"; `list_nights` date/limit are bound as SQL parameters; requests are capped at 1 MB with strict Content-Length validation, answered with 400/413 instead of buffering forever), with MCP spec-compliance fixes from the same pass. Seven read-only tools: `list_rigs`, `list_nights`, `list_observations`, `get_aggregate_stats`, `get_corpus_summary`, and the ChatGPT-connector pair `search` / `fetch` (ChatGPT custom and deep-research connectors only reach public HTTPS MCP servers; `docs/chatgpt-connector.md` documents the tunnel recipe that makes the loopback server reachable, which is exactly why the bearer gate exists). The per-night rollup is exposed as `night_rms_arcsec` in both catalogs (true across-nights medians keep their `median` names). Source-authority labels survive into tool output so an AI consumer can distinguish PHD2-measured facts from Ephemeris heuristics.
+**Embedded (primary).** `MCPEmbeddedServer` runs inside the app — Network.framework listener bound to 127.0.0.1 only, dynamic port persisted across launches, JSON-RPC over HTTP POST. Since the 2026-07-31 hardening pass, POST `/mcp` requires a bearer token by default: the token is generated on first use, persisted, shown in the MCP Server window, and requests without it get 401 plus a `WWW-Authenticate: Bearer` header (the user can turn the requirement off; doing so restores the previous any-local-process exposure). Hardened against browser cross-origin probing and malformed input (a supplied-but-invalid `rig_id` is an error, not a fall-through to "all rigs"; `list_nights` date/limit are bound as SQL parameters; requests are capped at 1 MB with strict Content-Length validation, answered with 400/413 instead of buffering forever), with MCP spec-compliance fixes from the same pass. 15 read-only tools since 2.1 (7 before): `list_rigs`, `list_nights`, `list_observations`, `get_aggregate_stats`, `get_corpus_summary`; the detail tools added in 2.1, `get_rig`, `get_night`, `get_observation`, `list_sessions`, `list_annotations`, `list_ga_results`, `list_targets`, `get_help_topic`, which match the helper's field names; and the ChatGPT-connector pair `search` / `fetch` (an ordinary ChatGPT chat only reaches public HTTPS MCP servers; `docs/chatgpt-connector.md` documents the tunnel recipe that makes the loopback server reachable, which is exactly why the bearer gate exists). A tool that rejects its arguments reports `isError: true`. The per-night rollup is exposed as `night_rms_arcsec` in both catalogs (true across-nights medians keep their `median` names). Source-authority labels survive into tool output so an AI consumer can distinguish PHD2-measured facts from Ephemeris heuristics.
 
-**Stdio helper (for clients that can't speak HTTP).** `tools/ephemeris-mcp/` — a separate SPM executable bundled into `Ephemeris.app/Contents/Helpers/`, reading the library store directly (read-only SQLite). Same library tool surface as the embedded server, and strictly read-only: the former opt-in `add_annotation` write tool, its raw-SQLite write path, and the `EPHEMERIS_MCP_ALLOW_WRITES` env gate were all removed, and the helper package's own test target asserts catalog parity plus the no-writes guarantee. `ClaudeConfigInstaller` does the one-click setup: NSOpenPanel grant → JSON-merge of the `ephemeris` entry into the Claude Desktop / Claude Code config, idempotent and atomic, keeping a `.bak` copy of the pre-install config and writing no env block; its hardcoded dev-path fallback for the helper binary is DEBUG-only.
+**Shared local connection (2.1).** Claude Code and Codex connect to the embedded server's local address with the access token as a header: Claude Code through a `"type": "http"` entry in `~/.claude.json`, Codex through `~/.codex/config.toml` (read by Codex tasks in the ChatGPT desktop app, the Codex CLI, and the Codex IDE extension). Connecting from a tile in the MCP Server window starts the server if it is off and writes the address and token, in plain text. Both clients need Ephemeris open. Record: `docs/decisions/2026-12-13-shared-local-mcp-endpoint.md`.
+
+**Protocol revisions (2.1).** `MCPProtocolHandler` decides per request: one carrying modern `_meta` is served statelessly under MCP 2026-07-28 (`server/discover`, `resultType`, `ttlMs` and `cacheScope`, `Mcp-Method` and `Mcp-Name` headers checked against the body); an `initialize` request gets the handshake under 2025-11-25 or earlier. Both return server `instructions`. The server declares only the `tools` capability.
+
+**Stdio helper (for Claude Desktop, and for use while Ephemeris is closed).** `tools/ephemeris-mcp/` — a separate SPM executable bundled into `Ephemeris.app/Contents/Helpers/`, reading the library store directly (read-only SQLite). Its 13 tools are the embedded catalog without `search` and `fetch`, and it is strictly read-only: the former opt-in `add_annotation` write tool, its raw-SQLite write path, and the `EPHEMERIS_MCP_ALLOW_WRITES` env gate were all removed, and the helper package's own test target pins the 13 shared tool names plus the no-writes guarantee. `MCPClientInstaller` does the one-click setup for all three tiles: an NSOpenPanel grant that opens at the real home folder, then a merge of the `ephemeris` entry into the client's config, written atomically with a `.bak` copy of the previous file kept beside it; its hardcoded dev-path fallback for the helper binary is DEBUG-only. For Codex, `CodexConfigEditor` edits the TOML file line by line, replacing only the keys that say how the server is reached and keeping the rest of the file byte for byte; layouts it cannot change safely are refused with a message.
 
 ## 8. Persistence and ingest
 
@@ -155,7 +159,9 @@ the Sparkle sandboxed install and closed the embedded server's no-auth-token gap
 with the default-on bearer requirement. The point releases 2.0.1 to 2.0.4 then
 fixed ASIAir log import and rig matching, the Library reset crash with the
 Library window open, night RMS swamped by short runaways (now a frame-weighted
-median), and recommender advice misread from lost-star stretches.)*
+median), and recommender advice misread from lost-star stretches. 2.1 then
+added statistics that follow the chart zoom, panning, and the MCP connection
+shared by Claude Code and Codex.)*
 
 - **Sparkle is live** — the EdDSA keypair exists (private key in
   the signing Mac's login Keychain, public key in Info.plist), and the sandboxed
@@ -171,6 +177,10 @@ median), and recommender advice misread from lost-star stretches.)*
 - **The MCP bearer requirement is user-disableable** — the server stays opt-in,
   loopback-only, and read-only, but a user who turns the token requirement off
   restores the old exposure (any local process can read library summaries).
+- **Claude Code and Codex need Ephemeris open.** They read the library through
+  the embedded server; only the stdio helper works while the app is closed.
+  Regenerating the token, or toggling the requirement, breaks connected
+  clients until the user reconnects.
 - **UI tests are minimal** (launch smoke test only). The library/import/MCP windows
   have no UI-level coverage; unit coverage is strong (see §11).
 - **Predictive PEC (GP) algorithm settings** span multiple header lines, so its
@@ -205,7 +215,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer \
   xcodebuild -project Ephemeris.xcodeproj -scheme Ephemeris build
 ```
 
-**Tests:** `xcodebuild … test`. The unit suite covers: parser + signature + calibration headers (including malformed-field counting), session/aggregate stats, FFT and spectrum-prominence gating, merger, CSV, rig profiles and the SwiftData-backed store, annotations, the recommender engine (single-night and cross-night generators, threshold boundaries, the forum-triage observers), observation pair merging, chart decimation (`GuideChartData`), the embedded MCP server (request hardening, malformed input, bearer-token auth, the search/fetch pair), library ingest idempotency, the ASIAir log format and rig keys (`ASIAirFormatTests`, including an end-to-end bulk import of synthetic ASIAir nights), night RMS (`NightRMSTests`), lost-star detection (`LostStarTests`), the Library reset (`LibraryResetTests`), and a corpus-validation pass that parses every bundled real log and asserts the recommender fires (skips gracefully when the corpus folder is absent). The stdio helper package has its own test target (`tools/ephemeris-mcp/Tests/`) asserting catalog parity with the embedded server and the read-only guarantee.
+**Tests:** `xcodebuild … test`. The unit suite covers: parser + signature + calibration headers (including malformed-field counting), session/aggregate stats, FFT and spectrum-prominence gating, merger, CSV, rig profiles and the SwiftData-backed store, annotations, the recommender engine (single-night and cross-night generators, threshold boundaries, the forum-triage observers), observation pair merging, chart decimation and range lookup (`GuideChartData`), the chart viewport (`ChartViewportTests`), statistics over a time range, the embedded MCP server (request hardening, malformed input, bearer-token auth, the search/fetch pair, the stateless protocol in `MCPStatelessProtocolTests`, and the client config writers in `MCPClientConfigTests`), library ingest idempotency, the ASIAir log format and rig keys (`ASIAirFormatTests`, including an end-to-end bulk import of synthetic ASIAir nights), night RMS (`NightRMSTests`), lost-star detection (`LostStarTests`), the Library reset (`LibraryResetTests`), and a corpus-validation pass that parses every bundled real log and asserts the recommender fires (skips gracefully when the corpus folder is absent). The stdio helper package has its own test target (`tools/ephemeris-mcp/Tests/`) pinning the tool names it shares with the embedded server and the read-only guarantee.
 
 **Sample data:** `EphemerisTests/Fixtures/` small fixture log; corpus tests look for an optional local folder of real logs (not committed).
 
@@ -231,8 +241,9 @@ Ephemeris/
                    LibraryMigrationPlan, LibraryIngestor,
                    LibraryBulkImporter, ImportCoordinator, SourceFolderBookmarks,
                    GAResultParser, ForumPostExporter, CoreSpotlightIndexer,
-                   ClaudeConfigInstaller
-  MCPServer/       MCPEmbeddedServer, MCPConnectionHandler, MCPProtocolHandler, MCPTools
+                   MCPClientInstaller
+  MCPServer/       MCPEmbeddedServer, MCPConnectionHandler, MCPProtocolHandler,
+                   MCPJSONRPC, MCPTools, MCPToolsDetail, MCPHelpSummaries
   AppIntents/      EphemerisAppIntents (OpenMostRecentLog, ShowRecentTrends,
                    EphemerisRigEntity), MostRecentLogResolver, AppShortcutBridge
   Document/        GuideLogDocument
@@ -242,7 +253,8 @@ Ephemeris/
                    LibraryDiscoveryTip, RigProfilesWindow, RigProfileEditorView,
                    RigProfileConfigureSheet, MCPServerWindow, SettingsWindow,
                    ForumExportSheet, GuideChartData (cached decimated chart models),
-                   ChartPalette, + the v1 chart/inspector/export views
+                   ChartViewport, ChartPanControls, ChartPalette,
+                   + the v1 chart/inspector/export views
 
 tools/ephemeris-mcp/   SPM stdio MCP helper (bundled into Contents/Helpers/);
                        Tests/ = catalog-parity + read-only-guarantee tests
@@ -253,8 +265,8 @@ docs/
                                      forward-looking doc; delete items as they ship)
   RELEASE.md                         Release checklist (Sparkle, notarize, appcast)
   CODE_PROVENANCE.md                 GPL lineage analysis vs phdlogview (permanent)
-  chatgpt-connector.md               ChatGPT custom-connector recipe (tunnel +
-                                     bearer token for the embedded MCP server)
+  chatgpt-connector.md               Connecting Codex (no tunnel) and ordinary
+                                     ChatGPT chats (tunnel + bearer token)
   ephemeris-2.0-design-document.md   The v2 design this build followed (historical,
                                      all phases shipped)
   observation-gap-analysis.md        Signature → PHD2-lever coverage map (all v2
@@ -264,7 +276,8 @@ docs/
                                      (April ultrareview, July 2026 code audit)
 
 EphemerisTests/    Unit tests (parser + malformed fields, stats, recommender,
-                   cross-night, pair merging, chart decimation, embedded MCP,
+                   cross-night, pair merging, chart decimation, chart viewport,
+                   embedded MCP,
                    ingest, rig profiles, annotations, corpus validation,
                    ASIAir format, night RMS, lost star, Library reset)
 EphemerisUITests/  Launch smoke test
