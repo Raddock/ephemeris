@@ -1,4 +1,4 @@
-<!-- Generated from commit 8b01152 at version 2.0.4 / build 5, 2026-12-05. -->
+<!-- Generated from commit ac7611b at version 2.1 / build 6, 2026-12-13. -->
 # Ephemeris
 
 A Mac-native analyzer for PHD2 guide logs — single-night review and a multi-night library with plain-language recommendations.
@@ -8,7 +8,7 @@ Ephemeris is a Universal macOS app for astrophotographers who use [PHD2](https:/
 <!-- sidecar:facts:begin -->
 ## Status
 
-- **Current release: 2.0.4** (November 2026): a point release that keeps lost-star stretches and ASIAir logs from misleading the recommender, the latest in the series that began with the Log Library, recommender, and MCP release. macOS 15.0+, available from [GitHub Releases](https://github.com/Raddock/ephemeris/releases/latest).
+- **Current release: 2.1** (December 2026): a feature release in which chart statistics follow the zoom, a zoomed session can be panned, and Claude Code and Codex share one local MCP connection, the latest in the series that began with the Log Library, recommender, and MCP release. macOS 15.0+, available from [GitHub Releases](https://github.com/Raddock/ephemeris/releases/latest).
 <!-- sidecar:facts:end -->
 
 <!-- TODO: add screenshots -->
