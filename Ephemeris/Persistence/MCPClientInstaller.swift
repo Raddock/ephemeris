@@ -6,8 +6,8 @@ import Foundation
 ///
 /// Two kinds of connection:
 ///
-/// - **Shared local endpoint** (Claude Code, and the ChatGPT desktop app together
-///   with Codex): the client is pointed at the embedded server's
+/// - **Shared local endpoint** (Claude Code, and Codex: Codex tasks in the ChatGPT
+///   desktop app, the Codex CLI, and the Codex IDE extension): the client is pointed at the embedded server's
 ///   `http://127.0.0.1:PORT/mcp` address with the access token as a header. One
 ///   running server, any number of clients, no helper process.
 /// - **Stdio helper** (Claude Desktop): the client launches the bundled
@@ -26,13 +26,13 @@ enum MCPClientInstaller {
 
     enum Target: Sendable, CaseIterable {
         case claudeCode
-        case chatGPT
+        case codex
         case claudeDesktop
 
         var displayName: String {
             switch self {
             case .claudeCode:    return "Claude Code"
-            case .chatGPT:       return "ChatGPT"
+            case .codex:       return "Codex"
             case .claudeDesktop: return "Claude Desktop"
             }
         }
@@ -41,7 +41,7 @@ enum MCPClientInstaller {
         /// when it launches the bundled stdio helper.
         var usesSharedEndpoint: Bool {
             switch self {
-            case .claudeCode, .chatGPT: return true
+            case .claudeCode, .codex: return true
             case .claudeDesktop:        return false
             }
         }
@@ -51,7 +51,7 @@ enum MCPClientInstaller {
             switch self {
             case .claudeCode:
                 return home
-            case .chatGPT:
+            case .codex:
                 return home.appendingPathComponent(".codex")
             case .claudeDesktop:
                 return home.appendingPathComponent("Library/Application Support/Claude")
@@ -61,7 +61,7 @@ enum MCPClientInstaller {
         var configFileName: String {
             switch self {
             case .claudeCode:    return ".claude.json"
-            case .chatGPT:       return "config.toml"
+            case .codex:       return "config.toml"
             case .claudeDesktop: return "claude_desktop_config.json"
             }
         }
@@ -70,7 +70,7 @@ enum MCPClientInstaller {
         var configDisplayPath: String {
             switch self {
             case .claudeCode:    return "~/.claude.json"
-            case .chatGPT:       return "~/.codex/config.toml"
+            case .codex:       return "~/.codex/config.toml"
             case .claudeDesktop: return "~/Library/Application Support/Claude/claude_desktop_config.json"
             }
         }
@@ -227,7 +227,7 @@ enum MCPClientInstaller {
             // ignores that variable now regardless).
             (output, hadEntry) = try MCPClientConfig.mergedJSON(
                 existing: existing, entry: ["command": helperPath ?? ""])
-        case .chatGPT:
+        case .codex:
             guard let endpoint else { throw InstallError.serverNotRunning }
             let text: String
             if let existing {
@@ -329,7 +329,7 @@ nonisolated enum MCPClientConfig {
     }
 }
 
-// MARK: - TOML config (ChatGPT desktop app and Codex)
+// MARK: - TOML config (Codex, including Codex tasks in the ChatGPT desktop app)
 
 /// Adds or updates the `[mcp_servers.ephemeris]` table in `~/.codex/config.toml`,
 /// the file the ChatGPT desktop app, the Codex CLI, and the Codex IDE extension

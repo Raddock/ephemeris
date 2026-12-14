@@ -2,12 +2,12 @@ import SwiftUI
 import AppKit
 
 /// In-app surface for the embedded MCP server + one-click installers for Claude
-/// Code, ChatGPT (the desktop app, which shares its config with Codex), and
+/// Code, Codex (which also runs inside the ChatGPT desktop app), and
 /// Claude Desktop.
 ///
 /// Per design §5.4 + the user-feedback: setup must be one button. Each tile
 /// invokes `MCPClientInstaller`, which writes the client's config file through a
-/// user-mediated NSOpenPanel. Claude Code and ChatGPT are pointed at the embedded
+/// user-mediated NSOpenPanel. Claude Code and Codex are pointed at the embedded
 /// server's local address; Claude Desktop launches the bundled helper.
 struct MCPServerWindow: View {
     // Optional: if EphemerisLibrary failed to open, no server was created and the
@@ -82,7 +82,7 @@ struct MCPServerWindow: View {
                 Text("Connect an assistant")
                     .font(.title2.weight(.semibold))
             }
-            Text("Let Claude or ChatGPT read your library directly, so you can ask about a night instead of describing it. Choose an app below and Ephemeris handles the configuration in one click.")
+            Text("Let Claude or Codex read your library directly, so you can ask about a night instead of describing it. Choose an app below and Ephemeris handles the configuration in one click.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -137,18 +137,18 @@ struct MCPServerWindow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 connectTile(target: .claudeCode, icon: "terminal", iconTint: .green)
-                connectTile(target: .chatGPT, icon: "bubble.left.and.bubble.right", iconTint: .teal)
+                connectTile(target: .codex, icon: "bubble.left.and.bubble.right", iconTint: .teal)
             }
             connectTile(target: .claudeDesktop, icon: "macwindow", iconTint: .orange)
             if bundledBinary == nil {
-                Text("The helper that Claude Desktop launches was not found inside the app bundle, so that tile is unavailable. Claude Code and ChatGPT do not need it. (Dev fallback: build `tools/ephemeris-mcp/` with `swift build -c release`.)")
+                Text("The helper that Claude Desktop launches was not found inside the app bundle, so that tile is unavailable. Claude Code and Codex do not need it. (Dev fallback: build `tools/ephemeris-mcp/` with `swift build -c release`.)")
                     .font(.caption2)
                     .foregroundStyle(.orange)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
             }
-            Text("Claude Code and ChatGPT share one connection: both talk to the server in this window, so Ephemeris needs to be open while you use them, and connecting starts the server if it is off. The ChatGPT tile also covers Codex, which reads the same file. Claude Desktop launches a small helper instead and works with Ephemeris closed.")
+            Text("Claude Code and Codex share one connection: both talk to the server in this window, so Ephemeris needs to be open while you use them, and connecting starts the server if it is off. The Codex tile covers Codex tasks in the ChatGPT desktop app, the Codex CLI, and the Codex IDE extension, which read the same file. An ordinary ChatGPT chat does not read that file and needs a tunnel instead (see docs/chatgpt-connector.md). Claude Desktop launches a small helper instead and works with Ephemeris closed.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -308,7 +308,7 @@ struct MCPServerWindow: View {
                         }
                         .controlSize(.small)
                     }
-                    Text("Apps send it as `Authorization: Bearer <token>`; the connect tiles above write it for you. After you regenerate the token or change this setting, connect Claude Code and ChatGPT again so they pick up the change. Keep the token on if you ever publish the server through a tunnel (see docs/chatgpt-connector.md).")
+                    Text("Apps send it as `Authorization: Bearer <token>`; the connect tiles above write it for you. After you regenerate the token or change this setting, connect Claude Code and Codex again so they pick up the change. Keep the token on if you ever publish the server through a tunnel (see docs/chatgpt-connector.md).")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)

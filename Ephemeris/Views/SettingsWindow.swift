@@ -47,7 +47,7 @@ struct SettingsWindow: View {
                     }
                     .help("Or use the App menu → MCP Server…")
                 }
-                Text("Rig editing and the MCP connection for Claude and ChatGPT are full-window surfaces with their own list-and-detail layout, so they live outside of Settings.")
+                Text("Rig editing and the MCP connection for Claude and Codex are full-window surfaces with their own list-and-detail layout, so they live outside of Settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

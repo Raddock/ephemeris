@@ -14,7 +14,7 @@ swift build -c release
 The binary lands at `.build/release/ephemeris-mcp`.
 
 > **Which connection to use.** Since December 2026 the app's embedded server is the
-> main route: Claude Code, the ChatGPT desktop app, and Codex connect to its local
+> main route: Claude Code and Codex (including Codex tasks in the ChatGPT desktop app) connect to its local
 > address (`http://127.0.0.1:PORT/mcp`) through the one-click tiles in the MCP
 > Server window, and it carries this helper's full tool catalog plus `search` and
 > `fetch`. This helper remains for Claude Desktop, whose config file launches

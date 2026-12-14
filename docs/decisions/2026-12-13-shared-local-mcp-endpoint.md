@@ -13,6 +13,13 @@ implementation.
   bearer token or static headers
   (<https://developers.openai.com/codex/mcp>). In July 2026 the only route from
   ChatGPT was a public HTTPS tunnel; that is now true only of ChatGPT on the web.
+  **Corrected the same day, after the owner tried it:** the local route is
+  Codex only. In the ChatGPT desktop app it works in Codex tasks; an ordinary
+  ChatGPT chat, desktop or web, does not read `~/.codex/config.toml` and still
+  needs a tunnel (a public HTTPS one, or OpenAI's Secure MCP Tunnel, which was
+  not known to this research and has not been tried). The tile was first
+  labelled "ChatGPT" and is now "Codex". "ChatGPT" in the decisions below
+  means Codex in that sense.
 - **Claude Code connects to local addresses** with `claude mcp add --transport
   http` or a `"type": "http"` entry in `~/.claude.json`, with headers
   (<https://code.claude.com/docs/en/mcp>).
@@ -84,8 +91,9 @@ protocol, the tools, and the config writers. A debug build was launched and the
 live endpoint exercised with curl: token gate, `server/discover`, stateless
 `tools/list` and `tools/call`, header mismatch (400, `-32020`), the legacy
 handshake, the new tools against the real library, and 405 on GET and DELETE.
-Not yet verified: a real Claude Code or ChatGPT session against the endpoint
-(that needs the owner's config files).
+After the owner connected the tile, `codex exec` called `get_corpus_summary`
+through the written entry and got the library back. Not yet verified: a real
+Claude Code session, and a Codex task inside the ChatGPT desktop app.
 
 **Codex review.** One round, seven findings. Six accepted and fixed, each with
 a test: the Codex file editor now keeps CRLF line endings and finds the

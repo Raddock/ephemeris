@@ -2,27 +2,27 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="AppleTitle" content="Connecting Claude or ChatGPT (MCP)">
-<meta name="description" content="The opt-in MCP server: what it exposes, one-click setup for Claude Code, ChatGPT, and Claude Desktop, and privacy.">
+<meta name="AppleTitle" content="Connecting Claude or Codex (MCP)">
+<meta name="description" content="The opt-in MCP server: what it exposes, one-click setup for Claude Code, Codex, and Claude Desktop, and privacy.">
 <meta name="keywords" content="MCP, Claude, Claude Desktop, Claude Code, ChatGPT, Codex, server, tools, privacy, localhost">
 <meta name="robots" content="anchors">
-<title>Connecting Claude or ChatGPT (MCP)</title>
+<title>Connecting Claude or Codex (MCP)</title>
 <link rel="stylesheet" href="../shrd/styles.css">
 </head>
 <body>
 <a name="mcp-claude"></a>
 <div class="wrap">
-<p class="crumb"><a href="../Ephemeris Help.html">Help</a> &rsaquo; Connecting Claude or ChatGPT (MCP)</p>
-<h1>Connecting Claude or ChatGPT (MCP)</h1>
+<p class="crumb"><a href="../Ephemeris Help.html">Help</a> &rsaquo; Connecting Claude or Codex (MCP)</p>
+<h1>Connecting Claude or Codex (MCP)</h1>
 <p class="lede">Ephemeris can expose your library to an AI assistant over the Model Context Protocol, so you can ask "why did last Tuesday guide worse than usual?" and get an answer from your actual data.</p>
 
 <h2>What this is</h2>
-<p>Claude (made by Anthropic) and ChatGPT (made by OpenAI) are AI assistants. The Model Context Protocol (MCP) is the standard way for an app on your Mac to hand an assistant something to work from. Turn the connection on and the assistant can read your Log Library directly, so instead of describing a night you can ask about it: what went wrong in a session, how a rig has been doing lately, what to try next. These assistants also know guiding in general, so they can explain what they find.</p>
+<p>Claude (made by Anthropic) and Codex (made by OpenAI, and part of the ChatGPT desktop app) are AI assistants. The Model Context Protocol (MCP) is the standard way for an app on your Mac to hand an assistant something to work from. Turn the connection on and the assistant can read your Log Library directly, so instead of describing a night you can ask about it: what went wrong in a session, how a rig has been doing lately, what to try next. These assistants also know guiding in general, so they can explain what they find.</p>
 
 <h2>What you need</h2>
 <ul>
     <li><strong>Ephemeris</strong>, with at least one night in the Log Library. Nothing here costs extra.</li>
-    <li><strong>An assistant app on the same Mac:</strong> Claude Code, the ChatGPT desktop app (or Codex), or the Claude desktop app. An assistant in a web browser can't reach an app on your Mac.</li>
+    <li><strong>An assistant app on the same Mac:</strong> Claude Code, Codex (in the ChatGPT desktop app, the Codex command line tool, or the Codex IDE extension), or the Claude desktop app. An assistant in a web browser can't reach an app on your Mac, and neither can an ordinary ChatGPT chat: see the note under One-click setup.</li>
     <li><strong>An account with that assistant.</strong> Anthropic and OpenAI decide what each plan includes, and that can change, so check their current plans if you are unsure.</li>
 </ul>
 
@@ -50,19 +50,20 @@
 <p>The MCP Server window has a connect tile for each app:</p>
 <ul>
     <li><strong>Connect to Claude Code</strong> adds an entry to <code>~/.claude.json</code>.</li>
-    <li><strong>Connect to ChatGPT</strong> adds an entry to <code>~/.codex/config.toml</code>. The ChatGPT desktop app and Codex read the same file, so this one tile covers both.</li>
+    <li><strong>Connect to Codex</strong> adds an entry to <code>~/.codex/config.toml</code>. Codex tasks in the ChatGPT desktop app, the Codex command line tool, and the Codex IDE extension all read that file, so this one tile covers the three.</li>
     <li><strong>Connect to Claude Desktop</strong> adds an entry to <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>.</li>
 </ul>
 <p>No terminal and no file editing. You'll see one macOS file-access prompt per app (click <strong>Grant Access</strong>); that authorizes Ephemeris to update that one config file. Everything else in the file is left as it is, the file is written atomically, and a backup of the previous file is kept next to it (with a <code>.bak</code> extension) in case you ever need to roll back. Restart the assistant app afterwards to see the Ephemeris tools appear.</p>
+<div class="tip"><strong>Codex, not a regular ChatGPT chat:</strong> in the ChatGPT desktop app the Ephemeris tools are available in Codex tasks. An ordinary ChatGPT conversation does not read the Codex file and cannot reach an address on your Mac, so it will say it can't see Ephemeris. Reaching Ephemeris from ordinary ChatGPT takes a tunnel, which is a more involved setup described in <code>docs/chatgpt-connector.md</code> in the Ephemeris source repository.</div>
 
 <h2>One connection, shared</h2>
-<p>Claude Code and ChatGPT both talk to the same small server inside Ephemeris, at a local address on your Mac. Two things follow from that:</p>
+<p>Claude Code and Codex both talk to the same small server inside Ephemeris, at a local address on your Mac. Two things follow from that:</p>
 <ul>
     <li><strong>Ephemeris needs to be open</strong> while you use those assistants. Connecting turns the server on if it was off, and it comes back on its own each time you open Ephemeris.</li>
     <li><strong>They read the live library.</strong> A night you import shows up in the assistant's next answer.</li>
 </ul>
 <p>Claude Desktop works differently: it launches a small helper bundled inside Ephemeris.app, which reads the library file directly and works with Ephemeris closed.</p>
-<p>The local address is protected by an access token, which the connect tiles write for you. If you regenerate the token under <strong>Advanced</strong>, or switch the requirement off or on, connect Claude Code and ChatGPT again so they pick up the change.</p>
+<p>The local address is protected by an access token, which the connect tiles write for you. If you regenerate the token under <strong>Advanced</strong>, or switch the requirement off or on, connect Claude Code and Codex again so they pick up the change.</p>
 
 <h2>Manual configuration</h2>
 <p>For any other app that accepts a local MCP address, the <strong>Advanced</strong> disclosure shows the server address with a <strong>Copy address</strong> button, and the access token to send as an <code>Authorization: Bearer …</code> header. <strong>Copy Claude Code command</strong> gives you a ready-made terminal command if you would rather not grant file access. Advanced also shows the helper binary's path, for apps that launch a command instead.</p>

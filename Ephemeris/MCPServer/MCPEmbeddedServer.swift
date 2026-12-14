@@ -8,7 +8,7 @@ import Observation
 ///
 /// Per design doc §5.4 + the embedded-MCP feedback memory: the app hosts the server
 /// itself rather than shipping a separate stdio binary. Clients that accept a
-/// local address (Claude Code, the ChatGPT desktop app, Codex) connect straight to
+/// local address (Claude Code, and Codex including Codex tasks in the ChatGPT desktop app) connect straight to
 /// http://127.0.0.1:PORT/mcp; Claude Desktop still goes through the stdio helper.
 ///
 /// Network: 127.0.0.1 only (no external interfaces). Requires
