@@ -15,7 +15,7 @@ on the new one, then delete the exported file.
 
 ## Every release
 
-> Status note (updated 2026-12-13): 2.1 shipped (tag `v2.1` on `aa2385e`, build 6; built, signed, and notarized on the MacBook Air; deltas from all five prior builds, each verified with `BinaryDelta apply`; the feed redirect pointed at `v2.1` on the first check). `generate_appcast` needed `--download-url-prefix https://github.com/Raddock/ephemeris/releases/latest/download/`. The help book was reviewed against everything since 2.0 and the index rebuilt before archiving. Not done for 2.1: an installed 2.0.4 was not walked through Check for Updates, and the Sidecar refresh of `README.md` and `docs/PROJECT_STATE.md` (both still describe 2.0.4) has to be run on the Studio.
+> Status note (updated 2026-12-13): 2.1 shipped (tag `v2.1` on `aa2385e`, build 6; built, signed, and notarized on the MacBook Air; deltas from all five prior builds, each verified with `BinaryDelta apply`; the feed redirect pointed at `v2.1` on the first check). `generate_appcast` needed `--download-url-prefix https://github.com/Raddock/ephemeris/releases/latest/download/`. The help book was reviewed against everything since 2.0 and the index rebuilt before archiving. The update path was proven the same day: the owner's installed copy in /Applications on the MacBook Air took 2.1 through Check for Updates, and afterwards read 2.1 (6), notarized, with an intact signature (which prior version it updated from, and whether it used a delta, were not recorded). Not done for 2.1: the Sidecar refresh of `README.md` and `docs/PROJECT_STATE.md` (both still describe 2.0.4) has to be run on the Studio.
 >
 > 2.0.4 shipped (tag `v2.0.4` on `39a60b7`; deltas from all four prior builds, each verified with `BinaryDelta apply`). After publishing, `releases/latest/download/appcast.xml` (the feed URL in the app) kept redirecting to the previous release for about 15 seconds while the zip and deltas already resolved; check the redirect's `location` header points at the new tag before declaring a release live.
 >
@@ -73,7 +73,8 @@ on the new one, then delete the exported file.
   sandboxed install (2026-10-23). On the MacBook Air, an installed 2.0.3 in
   /Applications was offered 2.0.4 by Check for Updates, installed it through
   the delta, and relaunched as 2.0.4 (5), still notarized and with an intact
-  signature (2026-11-18).
+  signature (2026-11-18). On the same Mac, Check for Updates installed 2.1 (6)
+  on 2026-12-13, again notarized and with an intact signature.
 - `generate_appcast` emits a delta (`EphemerisN-M.delta`) when the prior zip is
   in the folder; attach it to the release alongside the zip and appcast.
 - Notarization credentials on the signing Mac: keychain profile
